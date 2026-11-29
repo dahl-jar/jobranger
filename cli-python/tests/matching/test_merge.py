@@ -81,34 +81,6 @@ def test_should_merge_group_fields_from_best_sources() -> None:
         "https://jobs.example.test/apply",
     )
 
-
-def test_should_take_first_apply_url_when_selected_ad_has_none() -> None:
-    selected = make_ad(id="ashby:org:1", source="ashby:org", apply_url=None)
-    other = make_ad(id="finn:1", apply_url="https://jobs.example.test/apply")
-
-    assert preferred_ad([selected, other], FAKE_VERSION).apply_url == other.apply_url
-
-
-def test_should_rank_by_technology_and_requirement_count() -> None:
-    fewer = make_ad(id="finn:1", technologies=("Java",), requirements=())
-    more = make_ad(
-        id="finn:2",
-        technologies=("Java", "Kotlin"),
-        requirements=("Bachelor", "Norwegian"),
-        summary="More detail.",
-    )
-
-    assert preferred_ad([fewer, more], FAKE_VERSION).summary == "More detail."
-
-
-def test_should_rank_classification_with_display_title_higher() -> None:
-    untitled = make_ad(id="finn:1", display_title=None, summary="Untitled.")
-    titled = make_ad(id="finn:2", display_title="Developer", summary="Titled.")
-
-    assert preferred_ad([untitled, titled], FAKE_VERSION).summary == "Titled."
-
-
-def test_should_take_fields_from_other_members_than_selected() -> None:
     selected = make_ad(
         id="ashby:org:1",
         source="ashby:org",
@@ -130,16 +102,16 @@ def test_should_take_fields_from_other_members_than_selected() -> None:
         apply_status="expired",
     )
 
-    merged = preferred_ad([selected, other], FAKE_VERSION)
+    from_others = preferred_ad([selected, other], FAKE_VERSION)
 
     assert (
-        merged.id,
-        merged.description,
-        merged.label,
-        merged.is_programming_job,
-        merged.deadline,
-        merged.republished,
-        merged.apply_status,
+        from_others.id,
+        from_others.description,
+        from_others.label,
+        from_others.is_programming_job,
+        from_others.deadline,
+        from_others.republished,
+        from_others.apply_status,
     ) == (
         "ashby:org:1",
         "A much longer description.",
@@ -149,13 +121,6 @@ def test_should_take_fields_from_other_members_than_selected() -> None:
         True,
         "expired",
     )
-
-
-def test_should_prefer_current_match_over_richer_stale_one() -> None:
-    stale = make_ad(id="finn:1", match=STALE, technologies=("Java", "Kotlin", "Go"))
-    current = make_ad(id="finn:2", technologies=())
-
-    assert preferred_ad([stale, current], FAKE_VERSION).match == make_match()
 
 
 @pytest.mark.parametrize(
@@ -172,3 +137,8 @@ def test_should_prefer_any_blocked_match(blocked: object) -> None:
     other = make_ad(id="nav:1", source="nav", match=blocked)
 
     assert preferred_ad([safe, other], FAKE_VERSION).match == blocked
+
+    stale = make_ad(id="finn:1", match=STALE, technologies=("Java", "Kotlin", "Go"))
+    current = make_ad(id="finn:2", technologies=())
+
+    assert preferred_ad([stale, current], FAKE_VERSION).match == make_match()

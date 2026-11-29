@@ -43,19 +43,13 @@ def _default_system(limits: Limits, profile: Profile) -> str:
 
 
 @pytest.mark.parametrize("limits", [FAKE_LIMITS, WIDE_LIMITS], ids=["narrow", "wide"])
-def test_should_build_default_prompt_for_empty_guidance(
-    fake_profile: Profile, limits: Limits
-) -> None:
-    system = build_system(DEFAULT_TEXT, limit_rules(limits), fake_profile)
-
-    assert system == _default_system(limits, fake_profile)
-
-
-@pytest.mark.parametrize("limits", [FAKE_LIMITS, WIDE_LIMITS], ids=["narrow", "wide"])
 def test_should_insert_guidance_block_before_limits(
     fake_profile: Profile, limits: Limits
 ) -> None:
     default = _default_system(limits, fake_profile)
+
+    assert build_system(DEFAULT_TEXT, limit_rules(limits), fake_profile) == default
+
     position = default.index(DEFAULT_LIMIT_LINES[limits])
 
     system = build_system(GUIDANCE, limit_rules(limits), fake_profile)

@@ -3,14 +3,11 @@ import { en } from '@/i18n/en'
 import { nb } from '@/i18n/nb'
 
 const MARKER = '\u0001'
-const SAMPLE_ARGUMENT = 2
 const MIN_PHRASE_LETTERS = 3
 const SCANNED_ATTRIBUTES = ['aria-label', 'placeholder', 'title', 'alt'] as const
 const LETTER = /\p{L}/gu
 const ARGUMENT_PATTERN = '[^\\n]{1,40}?'
 const ADDRESS = /\S+@\S+|https?:\/\/\S+/g
-
-type Shape = string | Shape[] | { [key: string]: Shape }
 
 function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
   return typeof value === 'function'
@@ -20,27 +17,10 @@ function callWith(value: (...args: unknown[]) => unknown, argument: unknown): st
   return String(value(...Array.from({ length: value.length }, () => argument)))
 }
 
-export function tableShape(table: unknown): Shape {
-  if (typeof table === 'string') return 'text'
-  if (isCallable(table)) return 'function'
-  if (Array.isArray(table)) return table.map(tableShape)
-  if (typeof table === 'object' && table !== null) {
-    return Object.fromEntries(Object.entries(table).map(([key, value]) => [key, tableShape(value)]))
-  }
-  return typeof table
-}
-
 function collect<T>(table: unknown, read: (value: unknown) => T[]): T[] {
   if (Array.isArray(table)) return table.flatMap((value) => collect(value, read))
   if (typeof table === 'object' && table !== null) return Object.values(table).flatMap((value) => collect(value, read))
   return read(table)
-}
-
-export function tableTexts(table: unknown): string[] {
-  return collect(table, (value) => {
-    if (typeof value === 'string') return [value]
-    return isCallable(value) ? [callWith(value, SAMPLE_ARGUMENT)] : []
-  })
 }
 
 function escapeRegExp(text: string): string {

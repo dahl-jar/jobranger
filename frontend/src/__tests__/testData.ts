@@ -1,7 +1,7 @@
 import { payloadFixtures } from '@/contract/fixtures.gen'
 import type { Application, ApplicationsSnapshot } from '@/contract/payload.gen'
 
-export const applicationsSnapshot: ApplicationsSnapshot = payloadFixtures['applications.snapshot']
+const applicationsSnapshot: ApplicationsSnapshot = payloadFixtures['applications.snapshot']
 
 const [found, byHand] = applicationsSnapshot.applications
 if (!found || !byHand) {

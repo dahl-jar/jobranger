@@ -39,21 +39,10 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
         await PlayAsync(session, extensions.Length == 0 ? [startTls] : extensions);
     });
 
-    public static FakeSmtpServer AcceptingTls() => new(async session => {
-        await session.UpgradeAsync();
-        await session.SendAsync(greeting);
-        await PlayAsync(session, []);
-    });
-
     public static FakeSmtpServer SlowlyAccepting(Action beforeAnswer) => new(async session => {
         beforeAnswer();
         await session.SendAsync(greeting);
         await PlayAsync(session, [startTls], beforeAnswer);
-    });
-
-    public static FakeSmtpServer AnsweringQuit(Func<FakeSmtpSession, Task> answerQuit) => new(async session => {
-        await session.SendAsync(greeting);
-        await PlayAsync(session, [startTls], answerQuit: answerQuit);
     });
 
     public static async Task HelloAsync(FakeSmtpSession session, params string[] extensions) {
@@ -95,8 +84,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
     private static string HelloReply(IEnumerable<string> extensions) =>
         string.Concat(extensions.Select(extension => $"250-{extension}\r\n")) + okLine;
 
-    private static async Task PlayAsync(
-        FakeSmtpSession session, string[] extensions, Action? beforeAnswer = null, Func<FakeSmtpSession, Task>? answerQuit = null) {
+    private static async Task PlayAsync(FakeSmtpSession session, string[] extensions, Action? beforeAnswer = null) {
         async Task AnswerAsync(string text) {
             beforeAnswer?.Invoke();
             await session.SendAsync(text);
@@ -117,7 +105,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
                 await session.ReadDataAsync();
                 await AnswerAsync(okLine);
             } else if (command == "QUIT") {
-                await (answerQuit?.Invoke(session) ?? AnswerAsync(goodbye));
+                await AnswerAsync(goodbye);
                 return;
             } else {
                 await AnswerAsync(okLine);

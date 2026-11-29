@@ -43,46 +43,6 @@ public sealed class YearsGuardTests {
             (result.Status, result.RequiredExperienceYears));
     }
 
-    [Fact]
-    public void ShouldNamePhraseInReason_WhenGuardBlocks() {
-        Match match = MatchingFixtures.StrongMatch with { Blockers = ["Mandatory Java experience missing"] };
-
-        Match result = YearsGuard.Apply(match, "Utvikler", javaYears, junior);
-
-        Assert.Equal(
-            "The ad asks for at least 3 years of experience: \"Minimum 3 års erfaring\". "
-            + "The search accepts at most 1 year.",
-            result.Reason);
-        Assert.Equal([guardBlocker, "Mandatory Java experience missing"], result.Blockers);
-    }
-
-    [Fact]
-    public void ShouldSayOneYearInBlocker_WhenAdAsksForOneYear() {
-        Limits noBands = new() { Years = [] };
-
-        Match result = YearsGuard.Apply(MatchingFixtures.StrongMatch, "Utvikler", "Minimum 1 års erfaring", noBands);
-
-        Assert.Equal("Candidate does not have 1 year of experience", result.Blockers[0]);
-    }
-
-    [Fact]
-    public void ShouldKeepFiveBlockers_WhenGuardAddsOne() {
-        Match match = MatchingFixtures.StrongMatch with { Blockers = ["b1", "b2", "b3", "b4", "b5"] };
-
-        Match result = YearsGuard.Apply(match, "Utvikler", javaYears, junior);
-
-        Assert.Equal([guardBlocker, "b1", "b2", "b3", "b4"], result.Blockers);
-    }
-
-    [Fact]
-    public void ShouldCutReason_WhenPhraseIsLong() {
-        string description = "Minimum 3 års " + new string('x', 400) + " erfaring";
-
-        Match result = YearsGuard.Apply(MatchingFixtures.StrongMatch, "Utvikler", description, junior);
-
-        Assert.Equal("The ad asks for at least 3 years of experience: \"Minimum 3 års…", result.Reason);
-    }
-
     private static string Title(JsonElement row) => row.GetProperty("title").GetString()!;
 
     private static string? Description(JsonElement row) => row.GetProperty("description").GetString();

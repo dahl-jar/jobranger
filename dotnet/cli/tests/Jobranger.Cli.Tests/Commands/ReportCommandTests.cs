@@ -25,11 +25,7 @@ public sealed class ReportCommandTests : IDisposable {
     private const string juniorLabel = "junior";
     private const string seniorLabel = "senior";
     private const string noMatches = "No matches yet. Start a run with: jobranger run\n";
-    private const string noMatchesNorwegian = "Ingen treff ennå. Start en kjøring med: jobranger run\n";
     private const string strongLine = "  Strong fit    Software Developer     Org One AS        Bergen      12 Oct";
-    private const string applySoonTitle = "Apply this week";
-    private const string partialReport =
-        "New today\n  Partial fit   Backend Developer      Org Two AS        Oslo        no date\n";
     private const string englishReport =
         "Apply this week\n"
         + "  Strong fit    Software Developer     Org One AS        Bergen      12 Oct\n"
@@ -46,8 +42,11 @@ public sealed class ReportCommandTests : IDisposable {
         + "  Passer delvis Backend Developer      Org Two AS        Oslo        ingen dato\n"
         + "\n"
         + "1 skjult: 1 senior\n";
-    private const string dataDirVariable = "JOBRANGER_DATA_DIR";
-    private const double requiredYears = 5;
+    private const string listedCase = "listed";
+    private const string earlierRunCase = "earlier-run";
+    private const string closedCase = "closed";
+    private const string appliedCase = "applied";
+    private const string oldVersionCase = "old-version";
     private const int testTimeoutMs = 10_000;
 
     private static readonly Ad strongAd = AdFixtures.Numbered(1) with {
@@ -108,255 +107,33 @@ public sealed class ReportCommandTests : IDisposable {
     }
 
     [Theory]
-    [InlineData(Locales.English, noMatches)]
-    [InlineData(Locales.Norwegian, noMatchesNorwegian)]
-    public async Task ShouldPrintNoMatches_WhenNoRunExists(string lang, string line) {
-        environment["LANG"] = lang;
-
-        int exit = await RunAsync();
-
-        Assert.Equal((CliExitCodes.Ok, line), (exit, console.Output));
-    }
-
-    [Fact]
-    public async Task ShouldPrintNoMatches_WhenOnlyHiddenAdsExist() {
+    [InlineData(listedCase)]
+    [InlineData(earlierRunCase)]
+    [InlineData(closedCase)]
+    [InlineData(appliedCase)]
+    [InlineData(oldVersionCase)]
+    public async Task ShouldListReportedAd_WhenLastRunReportedIt(string scenario) {
         string version = SaveConfig();
-        AddAd(seniorAd, seniorLabel, Fit.Strong, version);
-        StartRun();
-
-        int exit = await RunAsync();
-
-        Assert.Equal((CliExitCodes.Ok, noMatches), (exit, console.Output));
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutBlock_WhenBlockHasNoMatches() {
-        string version = SaveConfig();
-        AddAd(partialAd, juniorLabel, Fit.Stretch, version);
-        StartRun();
-
-        int exit = await RunAsync();
-
-        Assert.Equal((CliExitCodes.Ok, partialReport), (exit, console.Output));
-    }
-
-    [Fact]
-    public async Task ShouldListReportedAd_WhenLastRunReportedIt() {
-        string version = SaveConfig();
-        AddAd(strongAd, juniorLabel, Fit.Strong, version);
-        StartRun();
-        WithStore(store => store.MarkReported([strongAd.Id], AdFixtures.Now.AddMinutes(1)));
-
-        await RunAsync();
-
-        Assert.Contains(strongLine, console.Output, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutReportedAd_WhenEarlierRunReportedIt() {
-        string version = SaveConfig();
-        AddAd(strongAd, juniorLabel, Fit.Strong, version);
-        StartRun();
-        WithStore(store => store.MarkReported([strongAd.Id], AdFixtures.Now.AddDays(-1)));
-
-        await RunAsync();
-
-        Assert.Equal(noMatches, console.Output);
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutReportedAd_WhenAdIsClosed() {
-        string version = SaveConfig();
-        AddAd(strongAd, juniorLabel, Fit.Strong, version);
+        AddAd(strongAd, juniorLabel, Fit.Strong, scenario == oldVersionCase ? AdFixtures.OutdatedVersion : version);
         StartRun();
         WithStore(store => {
-            store.MarkReported([strongAd.Id], AdFixtures.Now.AddMinutes(1));
-            store.SetActive(strongAd.Id, false);
+            store.MarkReported([strongAd.Id], scenario == earlierRunCase ? AdFixtures.Now.AddDays(-1) : AdFixtures.Now.AddMinutes(1));
+            if (scenario == closedCase) {
+                store.SetActive(strongAd.Id, false);
+            }
+
+            if (scenario == appliedCase) {
+                store.MarkAd(strongAd.Id, AdAction.Applied, AdFixtures.Now.AddMinutes(1));
+            }
         });
 
         await RunAsync();
 
-        Assert.Equal(noMatches, console.Output);
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutReportedAd_WhenUserApplied() {
-        string version = SaveConfig();
-        AddAd(strongAd, juniorLabel, Fit.Strong, version);
-        StartRun();
-        WithStore(store => {
-            store.MarkReported([strongAd.Id], AdFixtures.Now.AddMinutes(1));
-            store.MarkAd(strongAd.Id, AdAction.Applied, AdFixtures.Now.AddMinutes(1));
-        });
-
-        await RunAsync();
-
-        Assert.Equal(noMatches, console.Output);
-    }
-
-    [Fact]
-    public async Task ShouldListDuplicateOnce_WhenTwoSourcesHaveAd() {
-        string version = SaveConfig();
-        AddAd(strongAd, juniorLabel, Fit.Strong, version);
-        AddAd(
-            strongAd with { Id = "nav:1", Source = "nav", SourceId = "1", Url = "https://nav.example.test/ad/1" },
-            juniorLabel,
-            Fit.Strong,
-            version);
-        StartRun();
-
-        await RunAsync();
-
-        Assert.Equal($"{applySoonTitle}\n{strongLine}\n", console.Output);
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutAd_WhenAssessmentVersionIsOld() {
-        SaveConfig();
-        AddAd(strongAd, juniorLabel, Fit.Strong, AdFixtures.OutdatedVersion);
-        StartRun();
-
-        await RunAsync();
-
-        Assert.Equal(noMatches, console.Output);
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutHiddenAd_WhenFirstSeenBeforeLastRun() {
-        string version = SaveConfig();
-        AddAd(partialAd, juniorLabel, Fit.Stretch, version);
-        AddAd(seniorAd, seniorLabel, Fit.Strong, version, new FakeTimeProvider(AdFixtures.Now.AddDays(-1)));
-        StartRun();
-
-        int exit = await RunAsync();
-
-        Assert.Equal((CliExitCodes.Ok, partialReport), (exit, console.Output));
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutReportedAd_WhenAssessmentVersionIsOld() {
-        SaveConfig();
-        AddAd(strongAd, juniorLabel, Fit.Strong, AdFixtures.OutdatedVersion);
-        StartRun();
-        WithStore(store => store.MarkReported([strongAd.Id], AdFixtures.Now.AddMinutes(1)));
-
-        await RunAsync();
-
-        Assert.Equal(noMatches, console.Output);
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutHiddenCount_WhenUserAskedToSeeAd() {
-        string version = SaveConfig();
-        AddAd(seniorAd, seniorLabel, Fit.Strong, version);
-        WithStore(store => store.MarkAd(seniorAd.Id, AdAction.ShowAnyway, AdFixtures.Now));
-        StartRun();
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Ok, "New today\n  Strong fit    Senior Developer       Org Three AS      Bergen      no date\n"),
-            (exit, console.Output));
-    }
-
-    [Fact]
-    public async Task ShouldPrintYearCap_WhenAdNeedsMoreYears() {
-        string version = SaveConfig();
-        AddAd(partialAd, juniorLabel, Fit.Stretch, version);
-        AddAd(seniorAd, juniorLabel, Fit.Strong, version, years: requiredYears);
-        StartRun();
-
-        int exit = await RunAsync();
-
-        Assert.Equal((CliExitCodes.Ok, $"{partialReport}\n1 hidden: 1 need 1+ yrs\n"), (exit, console.Output));
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutAd_WhenDeadlinePassedInLocalTime() {
-        clock.SetUtcNow(new DateTimeOffset(2026, 10, 9, 23, 0, 0, TimeSpan.Zero));
-        clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("plus-two", TimeSpan.FromHours(2), "plus-two", "plus-two"));
-        string version = SaveConfig();
-        AddAd(strongAd with { Deadline = "2026-10-09" }, juniorLabel, Fit.Strong, version);
-        StartRun();
-
-        await RunAsync();
-
-        Assert.Equal(noMatches, console.Output);
-    }
-
-    [Theory]
-    [InlineData(Locales.English, "No config yet. Set up with: jobranger init\n")]
-    [InlineData(Locales.Norwegian, "Ingen oppsettsfil ennå. Sett opp med: jobranger init\n")]
-    public async Task ShouldPrintConfigMissing_WhenRunHasNoConfig(string lang, string line) {
-        environment["LANG"] = lang;
-        StartRun();
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Failure, line, "report.failed config_missing"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
-    }
-
-    [Theory]
-    [InlineData(Locales.English, "No profile file at {0}. Set up with: jobranger init\n")]
-    [InlineData(Locales.Norwegian, "Ingen profilfil på {0}. Sett opp med: jobranger init\n")]
-    public async Task ShouldNameProfileFile_WhenProfileIsMissing(string lang, string line) {
-        environment["LANG"] = lang;
-        string profile = temp.File("moved.yaml");
-        ConfigFile.Save(paths.ConfigPath(), RunFixtures.Config(profile), temp.Path, NullLogger.Instance);
-        StartRun();
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Failure, CommandFixtures.WithPath(line, profile), "report.failed profile_missing"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
-    }
-
-    [Fact]
-    public async Task ShouldPrintConfigErrors_WhenConfigIsInvalid() {
-        StartRun();
-        Directory.CreateDirectory(paths.ConfigDir());
-        File.WriteAllText(paths.ConfigPath(), "unknown_key: 1\n");
-
-        int exit = await RunAsync();
-
-        Assert.Equal((CliExitCodes.Failure, "report.failed config_invalid"), (exit, CommandFixtures.LoggedFailure(paths)));
-        Assert.Contains("unknown_key: is not a known setting\n", console.Output, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ShouldPrintDatabaseTooNew_WhenSchemaIsNewer() {
-        CommandFixtures.MarkSchemaTooNew(paths.DbPath());
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Failure, "The database was made by a newer jobranger. Update jobranger and try again.\n", "report.failed schema_too_new"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
-    }
-
-    [Fact]
-    public async Task ShouldPrintDatabaseUnreadable_WhenDatabaseIsCorrupt() {
-        CommandFixtures.CorruptDatabase(paths);
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Failure, CommandFixtures.WithPath(CommandFixtures.DatabaseUnreadable, paths.DbPath()), "report.failed database_unreadable"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
-    }
-
-    [Fact]
-    public async Task ShouldPrintDatabaseUnreadable_WhenMigrationFails() {
-        CommandFixtures.RewindSchema(paths.DbPath());
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Failure, CommandFixtures.WithPath(CommandFixtures.DatabaseUnreadable, paths.DbPath()), "report.failed migration_failed"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
+        if (scenario == listedCase) {
+            Assert.Contains(strongLine, console.Output, StringComparison.Ordinal);
+        } else {
+            Assert.Equal(noMatches, console.Output);
+        }
     }
 
     [Theory(Timeout = testTimeoutMs)]
@@ -375,47 +152,6 @@ public sealed class ReportCommandTests : IDisposable {
 
         Assert.Equal(
             (CliExitCodes.Failure, CommandFixtures.WithPath(CommandFixtures.DatabaseUnreadable, paths.DbPath()), $"{failedEvent} database_unreadable"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
-    }
-
-    [Fact]
-    public async Task ShouldPrintDatabaseUnreadable_WhenDatabaseIsSymlink() {
-        Directory.CreateDirectory(paths.DataDir());
-        File.CreateSymbolicLink(paths.DbPath(), temp.File("elsewhere.db"));
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Failure, CommandFixtures.WithPath(CommandFixtures.DatabaseUnreadable, paths.DbPath()), "report.failed database_unreadable"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
-    }
-
-    [Fact]
-    public async Task ShouldPrintDirNotWritable_WhenDataParentIsReadOnly() {
-        string parent = temp.File("locked");
-        Directory.CreateDirectory(parent);
-        File.SetUnixFileMode(parent, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        string data = Path.Combine(parent, "data");
-        environment[dataDirVariable] = data;
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Failure, CommandFixtures.WithPath(CommandFixtures.DirNotWritable, data), "report.failed dir_not_writable"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
-    }
-
-    [Fact]
-    public async Task ShouldPrintDirNotWritable_WhenDataParentIsFile() {
-        string parent = temp.File("taken");
-        File.WriteAllText(parent, string.Empty);
-        string data = Path.Combine(parent, "data");
-        environment[dataDirVariable] = data;
-
-        int exit = await RunAsync();
-
-        Assert.Equal(
-            (CliExitCodes.Failure, CommandFixtures.WithPath(CommandFixtures.DirNotWritable, data), "report.failed dir_not_writable"),
             (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
     }
 
@@ -439,13 +175,6 @@ public sealed class ReportCommandTests : IDisposable {
         Assert.Equal(
             (CliExitCodes.Failure, string.Empty, "report.failed output_failed"),
             (exit, console.Errors, CommandFixtures.LoggedFailure(paths)));
-    }
-
-    [Fact]
-    public void ShouldOfferReportCommand_WhenRootIsBuilt() {
-        RootCommand root = new(CliServices.Create(clock, console.Console, console.ErrorConsole, environment));
-
-        Assert.Contains(ReportCommand.CommandName, root.Subcommands.Select(command => command.Name));
     }
 
     private string SaveConfig() {

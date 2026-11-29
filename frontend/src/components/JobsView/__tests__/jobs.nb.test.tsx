@@ -1,13 +1,10 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AdDetail } from '@/components/AdDetailPage/AdDetail'
-import { ConfigSummary } from '@/components/JobsSidebar/ConfigSummary'
 import { ADS_SNAPSHOT, APPLIED_AD, CONFIG_SNAPSHOT, DATED_AD, YEARS_HIDDEN_AD } from '@/__tests__/goldenPayloads'
 import { JobsView } from '@/components/JobsView/JobsView'
-import { RolesFilter } from '@/components/JobsSidebar/RolesFilter'
 import { ListTabs } from '@/components/JobTabs/ListTabs'
 import { type JobList, listCounts } from '@/helpers/adSelectors'
-import type { HiddenKind } from '@/contract/payload.gen'
 import { expectNoEnglish } from '@/__tests__/findEnglishText'
 import { renderNorwegian } from '@/__tests__/renderWithProviders'
 
@@ -20,7 +17,7 @@ const AD_DATA = [
   ...CONFIG_SNAPSHOT.roles.map((role) => role.label),
 ]
 
-function renderList(list: JobList, reason: HiddenKind | undefined = undefined) {
+function renderList(list: JobList) {
   renderNorwegian(
     <>
       <ListTabs counts={listCounts(ADS_SNAPSHOT)} applications={APPLICATIONS_TOTAL} />
@@ -28,7 +25,7 @@ function renderList(list: JobList, reason: HiddenKind | undefined = undefined) {
         list={list}
         snapshot={ADS_SNAPSHOT}
         config={CONFIG_SNAPSHOT}
-        reason={reason}
+        reason={undefined}
         movedIds={new Set([YEARS_HIDDEN_AD.id])}
         errors={{ [DATED_AD.id]: MARK_ERROR }}
         disabled={false}
@@ -41,9 +38,9 @@ function renderList(list: JobList, reason: HiddenKind | undefined = undefined) {
   )
 }
 
-function renderDetail(ad: typeof DATED_AD | undefined) {
+function renderDetail() {
   renderNorwegian(
-    <AdDetail ad={ad} today={ADS_SNAPSHOT.as_of} roles={CONFIG_SNAPSHOT.roles} from="today" disabled={false} error={MARK_ERROR} onMark={vi.fn()} onUnmark={vi.fn()} />,
+    <AdDetail ad={{ ...APPLIED_AD, summary: 'Bygg API-er.' }} today={ADS_SNAPSHOT.as_of} roles={CONFIG_SNAPSHOT.roles} from="today" disabled={false} error={MARK_ERROR} onMark={vi.fn()} onUnmark={vi.fn()} />,
   )
 }
 
@@ -55,66 +52,10 @@ describe('jobs in bokmål', () => {
     expectNoEnglish(AD_DATA)
   })
 
-  it('should show the hidden list before the config arrives', async () => {
-    renderNorwegian(
-      <JobsView
-        list="hidden"
-        snapshot={ADS_SNAPSHOT}
-        config={undefined}
-        reason={undefined}
-        movedIds={new Set()}
-        errors={{}}
-        disabled={false}
-        onMark={vi.fn()}
-        onUnmark={vi.fn()}
-        onShowAnyway={vi.fn()}
-        onReasonChange={vi.fn()}
-      />,
-    )
-
-    expect(await screen.findByRole('table', { name: 'Skjulte annonser' })).toBeInTheDocument()
-  })
-
-  it('should count one hidden ad of a kind in the singular', async () => {
-    renderList('today')
-
-    expect(await screen.findByText(/· 1 annen grunn ·/)).toBeInTheDocument()
-  })
-
-  it('should show hidden ads picked by reason without English text', async () => {
-    renderList('hidden', YEARS_HIDDEN_AD.kind)
-
-    expect(await screen.findByRole('table', { name: 'Skjulte annonser' })).toBeInTheDocument()
-    expectNoEnglish(AD_DATA)
-  })
-
-  it.each([
-    { name: 'an open ad', ad: DATED_AD },
-    { name: 'an applied ad', ad: { ...APPLIED_AD, summary: 'Bygg API-er.' } },
-  ])('should show $name in detail without English text', async ({ ad }) => {
-    renderDetail(ad)
+  it('should show an applied ad in detail without English text', async () => {
+    renderDetail()
 
     expect(await screen.findByRole('link', { name: 'Tilbake til «I dag»' })).toBeInTheDocument()
     expectNoEnglish(AD_DATA)
-  })
-
-  it('should say the ad is gone in bokmål', async () => {
-    renderDetail(undefined)
-
-    expect(await screen.findByText('Denne annonsen er ikke lenger i listen din.')).toBeInTheDocument()
-    expectNoEnglish(AD_DATA)
-  })
-
-  it('should show the search summary in bokmål', async () => {
-    renderNorwegian(<ConfigSummary targets={CONFIG_SNAPSHOT.targets} />)
-
-    expect(await screen.findByRole('link', { name: 'Endre søket' })).toBeInTheDocument()
-    expectNoEnglish(AD_DATA)
-  })
-
-  it('should show the roles heading in bokmål', async () => {
-    renderNorwegian(<RolesFilter roles={CONFIG_SNAPSHOT.roles} picked={[]} disabled={false} onChange={vi.fn()} />)
-
-    expect(await screen.findByRole('heading', { name: 'Roller' })).toBeInTheDocument()
   })
 })

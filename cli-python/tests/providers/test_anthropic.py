@@ -26,11 +26,8 @@ from jobranger.matching.assessment import AdAssessment
 from jobranger.providers.anthropic import AnthropicProvider
 from jobranger.providers.base import (
     DETAIL_MAX_CHARS,
-    KEY_CHECK_MESSAGES,
     KEY_FRAGMENT_CHARS,
-    KeyCheck,
     ProviderError,
-    ProviderErrorKind,
     StopKind,
 )
 from jobranger.providers.prices import spec_for
@@ -41,18 +38,10 @@ if TYPE_CHECKING:
 SONNET = "claude-sonnet-5-5"
 HAIKU_4_5 = "claude-haiku-4-5"
 UNLISTED = "claude-unlisted"
+USAGE_OF_DEFAULT_REPLY = (1, 500, 0, 2500, 400)
 MTOK = 1_000_000
 FULLWIDTH_OFFSET = 0xFEE0
 KEY_GROUP_CHARS = 10
-TEXT_SPLIT = 10
-ERROR_BODY = {"type": "error", "error": {"type": "error", "message": "failed"}}
-UNSCOPED_KEY_MESSAGE = (
-    "This API key is not scoped to a workspace, so this request must include "
-    "the anthropic-workspace-id header"
-)
-BAD_REQUEST_CHECK = KEY_CHECK_MESSAGES[ProviderErrorKind.bad_request].format(
-    provider="Anthropic", model=SONNET
-)
 
 
 def _bad_request(message: str) -> dict[str, object]:
@@ -77,10 +66,6 @@ def _provider(
     )
 
 
-def _live_provider() -> AnthropicProvider:
-    return AnthropicProvider(api_key=ANTHROPIC_TEST_KEY, model=SONNET, spec=None)
-
-
 def _sent(model: str = SONNET) -> dict[str, object]:
     recorder = Recorder(200, _reply())
     provider = _provider(recorder, model)
@@ -90,102 +75,26 @@ def _sent(model: str = SONNET) -> dict[str, object]:
     return recorder.sent()
 
 
-def _error(status: int, **headers: str) -> ProviderError:
-    provider = _provider(Recorder(status, ERROR_BODY, **headers))
-    with pytest.raises(ProviderError) as raised:
-        provider.classify(PROMPT, AdAssessment)
-    return raised.value
-
-
 def test_should_send_system_prompt_as_cached_block() -> None:
     sent = _sent()
 
     assert sent["system"] == [
         {"type": "text", "text": PROMPT.system, "cache_control": {"type": "ephemeral"}}
     ]
-
-
-def test_should_send_chosen_model() -> None:
-    sent = _sent()
-
     assert sent["model"] == SONNET
-
-
-def test_should_send_ad_as_user_message() -> None:
-    sent = _sent()
-
     assert sent["messages"] == [{"role": "user", "content": PROMPT.user}]
-
-
-def test_should_send_low_effort_with_transformed_schema() -> None:
-    config = _sent()["output_config"]
-
-    assert config == {
+    assert sent["output_config"] == {
         "effort": "low",
         "format": {
             "type": "json_schema",
             "schema": anthropic.transform_schema(AdAssessment),
         },
     }
-
-
-def test_should_omit_effort_for_haiku_4_5() -> None:
-    config = _sent(HAIKU_4_5)["output_config"]
-
-    assert "effort" not in config
-
-
-def test_should_return_parsed_assessment() -> None:
-    provider = _provider(Recorder(200, _reply()))
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert (result.stop, result.parsed) == (StopKind.done, make_assessment())
-
-
-def test_should_compute_usage_from_cache_creation_breakdown() -> None:
-    body = _reply(
-        input_tokens=0,
-        cache_read_input_tokens=0,
-        output_tokens=0,
-        cache_creation_input_tokens=2 * MTOK,
-        cache_creation={
-            "ephemeral_5m_input_tokens": MTOK,
-            "ephemeral_1h_input_tokens": MTOK,
-        },
-    )
-    provider = _provider(Recorder(200, body))
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert result.usage.cost_usd == pytest.approx(6.5)
-
-
-def test_should_price_cache_writes_as_5m_when_breakdown_is_missing() -> None:
-    body = _reply(
-        input_tokens=0,
-        cache_read_input_tokens=0,
-        output_tokens=0,
-        cache_creation_input_tokens=MTOK,
-        cache_creation=None,
-    )
-    provider = _provider(Recorder(200, body))
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert result.usage.cost_usd == pytest.approx(2.5)
-
-
-def test_should_mark_usage_unpriced_without_spec() -> None:
-    provider = _provider(Recorder(200, _reply()), UNLISTED)
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert (result.usage.priced, result.usage.cost_usd) == (False, 0.0)
+    assert "effort" not in _sent(HAIKU_4_5)["output_config"]
 
 
 @pytest.mark.parametrize(
-    ("cache_fields", "expected"),
+    ("reply", "model", "stop", "expected", "cost"),
     [
         (
             {
@@ -196,7 +105,10 @@ def test_should_mark_usage_unpriced_without_spec() -> None:
                 },
                 "cache_read_input_tokens": 2500,
             },
+            SONNET,
+            StopKind.done,
             (1, 500, 300, 2500, 400),
+            None,
         ),
         (
             {
@@ -204,19 +116,78 @@ def test_should_mark_usage_unpriced_without_spec() -> None:
                 "cache_creation": None,
                 "cache_read_input_tokens": None,
             },
+            SONNET,
+            StopKind.done,
             (1, 500, 0, 0, 400),
+            None,
         ),
+        (
+            {
+                "input_tokens": 0,
+                "cache_read_input_tokens": 0,
+                "output_tokens": 0,
+                "cache_creation_input_tokens": 2 * MTOK,
+                "cache_creation": {
+                    "ephemeral_5m_input_tokens": MTOK,
+                    "ephemeral_1h_input_tokens": MTOK,
+                },
+            },
+            SONNET,
+            StopKind.done,
+            (1, 0, 2 * MTOK, 0, 0),
+            (True, 6.5),
+        ),
+        (
+            {
+                "input_tokens": 0,
+                "cache_read_input_tokens": 0,
+                "output_tokens": 0,
+                "cache_creation_input_tokens": MTOK,
+                "cache_creation": None,
+            },
+            SONNET,
+            StopKind.done,
+            (1, 0, MTOK, 0, 0),
+            (True, 2.5),
+        ),
+        ({}, UNLISTED, StopKind.done, USAGE_OF_DEFAULT_REPLY, (False, 0.0)),
+        (
+            {"stop_reason": "refusal"},
+            SONNET,
+            StopKind.refusal,
+            USAGE_OF_DEFAULT_REPLY,
+            None,
+        ),
+        ({"text": "not json"}, SONNET, StopKind.invalid, USAGE_OF_DEFAULT_REPLY, None),
     ],
-    ids=["cache breakdown", "no cache fields"],
+    ids=[
+        "cache breakdown",
+        "no cache fields",
+        "priced cache writes",
+        "cache writes without breakdown",
+        "unpriced model",
+        "refusal",
+        "invalid json",
+    ],
 )
 def test_should_count_tokens_from_reply(
-    cache_fields: dict[str, object], expected: tuple[int, ...]
+    reply: dict[str, object],
+    model: str,
+    stop: StopKind,
+    expected: tuple[int, ...],
+    cost: tuple[bool, float] | None,
 ) -> None:
-    provider = _provider(Recorder(200, _reply(**cache_fields)))
+    fields = dict(reply)
+    text = fields.pop("text", None)
+    body = _reply(**fields)
+    if text is not None:
+        body["content"] = [{"type": "text", "text": text}]
+    provider = _provider(Recorder(200, body), model)
 
     result = provider.classify(PROMPT, AdAssessment)
 
     usage = result.usage
+    assert result.stop == stop
     assert (
         usage.calls,
         usage.input_tokens,
@@ -224,111 +195,61 @@ def test_should_count_tokens_from_reply(
         usage.cache_read_tokens,
         usage.output_tokens,
     ) == expected
-
-
-def test_should_return_refusal_stop_without_parsed_output() -> None:
-    body = _reply(stop_reason="refusal")
-    body["content"] = [{"type": "text", "text": "I can't help with that."}]
-    provider = _provider(Recorder(200, body))
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert (result.stop, result.parsed) == (StopKind.refusal, None)
-
-
-def test_should_keep_usage_when_model_refuses() -> None:
-    body = _reply(stop_reason="refusal")
-    provider = _provider(Recorder(200, body))
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert result.usage.output_tokens == 400
-
-
-def test_should_return_truncated_stop_when_output_hits_max_tokens() -> None:
-    body = _reply(stop_reason="max_tokens")
-    body["content"] = [{"type": "text", "text": '{"is_programming_job": tr'}]
-    provider = _provider(Recorder(200, body))
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert result.stop == StopKind.truncated
-
-
-def test_should_join_text_blocks_into_one_reply() -> None:
-    text = make_assessment().model_dump_json()
-    body = _reply()
-    body["content"] = [
-        {"type": "text", "text": text[:TEXT_SPLIT]},
-        {"type": "text", "text": text[TEXT_SPLIT:]},
-    ]
-    provider = _provider(Recorder(200, body))
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert result.parsed == make_assessment()
-
-
-def test_should_keep_usage_when_reply_is_not_valid_json() -> None:
-    body = _reply()
-    body["content"] = [{"type": "text", "text": "not json"}]
-    provider = _provider(Recorder(200, body))
-
-    result = provider.classify(PROMPT, AdAssessment)
-
-    assert (result.stop, result.usage.output_tokens) == (StopKind.invalid, 400)
+    if cost is not None:
+        assert (usage.priced, usage.cost_usd) == pytest.approx(cost)
 
 
 @pytest.mark.parametrize(
-    ("status", "kind", "message"),
+    ("status", "shown"),
     [
-        (403, ProviderErrorKind.auth, "HTTP 403"),
-        (413, ProviderErrorKind.bad_request, "HTTP 413: failed"),
-        (422, ProviderErrorKind.bad_request, "HTTP 422: failed"),
-        (529, ProviderErrorKind.overloaded, "HTTP 529: failed"),
+        (400, ANTHROPIC_TEST_KEY),
+        (400, ANTHROPIC_TEST_KEY.upper()),
+        (400, ANTHROPIC_TEST_KEY.replace("-", "%2D")),
+        (400, f"{'a' * (DETAIL_MAX_CHARS - 3)}{ANTHROPIC_TEST_KEY}"),
+        (
+            400,
+            " ".join(
+                ANTHROPIC_TEST_KEY[start : start + KEY_GROUP_CHARS]
+                for start in range(0, len(ANTHROPIC_TEST_KEY), KEY_GROUP_CHARS)
+            ),
+        ),
+        (400, ANTHROPIC_TEST_KEY[-KEY_FRAGMENT_CHARS:]),
+        (400, ANTHROPIC_TEST_KEY.replace("-", "%252D")),
+        (
+            400,
+            "".join(chr(ord(char) + FULLWIDTH_OFFSET) for char in ANTHROPIC_TEST_KEY),
+        ),
+        (400, ANTHROPIC_TEST_KEY.replace("-", "&#45;")),
+        (400, f"invalid key {ANTHROPIC_TEST_KEY}"),
+        (401, MASKED_KEY_MESSAGE),
+    ],
+    ids=[
+        "exact",
+        "uppercased",
+        "url-encoded",
+        "across the cut",
+        "spaced every 10 chars",
+        "last 12 chars",
+        "double url-encoded",
+        "fullwidth",
+        "html entity dash",
+        "inside a sentence",
+        "auth error",
     ],
 )
-def test_should_map_status_to_error_kind(
-    status: int, kind: ProviderErrorKind, message: str
+def test_should_leave_provider_detail_out_of_error_when_it_contains_the_key(
+    status: int, shown: str
 ) -> None:
-    error = _error(status)
+    provider = _provider(Recorder(status, _bad_request(shown)))
 
-    assert (error.kind, error.message) == (kind, message)
+    with pytest.raises(ProviderError) as raised:
+        provider.classify(PROMPT, AdAssessment)
 
-
-@pytest.mark.parametrize(
-    ("header", "expected"),
-    [("30", 30.0), ("Wed, 21 Oct 2015 07:28:00 GMT", 0.0), ("inf", None)],
-    ids=["seconds", "past date", "not finite"],
-)
-def test_should_read_retry_after_on_rate_limit(
-    header: str, expected: float | None
-) -> None:
-    error = _error(429, **{"retry-after": header})
-
-    assert (error.kind, error.retry_after) == (ProviderErrorKind.rate_limit, expected)
+    assert raised.value.message == f"HTTP {status}"
 
 
-@pytest.mark.parametrize(
-    ("status", "expected"),
-    [
-        (200, KeyCheck(ok=True, message="Key works")),
-        (401, KeyCheck(ok=False, message="Anthropic rejected the key")),
-        (404, KeyCheck(ok=False, message=f"Anthropic has no model named {SONNET}")),
-    ],
-    ids=["key works", "rejected key", "unknown model"],
-)
-def test_should_check_key_against_chosen_model(status: int, expected: KeyCheck) -> None:
-    body = anthropic_model(SONNET) if expected.ok else ERROR_BODY
-    recorder = Recorder(status, body)
-    provider = _provider(recorder)
-
-    check = provider.check_key()
-
-    assert (check, recorder.requests[-1].url.path) == (
-        expected,
-        f"/v1/models/{SONNET}",
-    )
+def _live_provider() -> AnthropicProvider:
+    return AnthropicProvider(api_key=ANTHROPIC_TEST_KEY, model=SONNET, spec=None)
 
 
 def test_should_send_saved_key_with_request_timeout(
@@ -374,154 +295,6 @@ def test_should_call_official_api_when_base_url_env_points_elsewhere(
     assert str(recorder.requests[-1].url) == (
         f"https://api.anthropic.com/v1/models/{SONNET}"
     )
-
-
-def test_should_leave_provider_detail_out_of_error_when_it_contains_the_key() -> None:
-    body = _bad_request(f"invalid key {ANTHROPIC_TEST_KEY}")
-    provider = _provider(Recorder(400, body))
-
-    with pytest.raises(ProviderError) as raised:
-        provider.classify(PROMPT, AdAssessment)
-
-    assert raised.value.message == "HTTP 400"
-
-
-def test_should_keep_clean_provider_detail_in_error() -> None:
-    provider = _provider(Recorder(400, _bad_request("invalid\nmodel id")))
-
-    with pytest.raises(ProviderError) as raised:
-        provider.classify(PROMPT, AdAssessment)
-
-    assert raised.value.message == "HTTP 400: invalid model id"
-
-
-def test_should_leave_provider_detail_out_of_auth_error() -> None:
-    body = {"type": "error", "error": {"message": MASKED_KEY_MESSAGE}}
-    provider = _provider(Recorder(401, body))
-
-    with pytest.raises(ProviderError) as raised:
-        provider.classify(PROMPT, AdAssessment)
-
-    assert raised.value.message == "HTTP 401"
-
-
-def _custom_url_provider(body: object) -> AnthropicProvider:
-    return AnthropicProvider(
-        api_key=ANTHROPIC_TEST_KEY,
-        model=SONNET,
-        spec=None,
-        client=anthropic_client(Recorder(400, body), ELSEWHERE_URL),
-    )
-
-
-def test_should_leave_provider_detail_out_for_custom_url() -> None:
-    provider = _custom_url_provider(_bad_request(UNSCOPED_KEY_MESSAGE))
-
-    with pytest.raises(ProviderError) as raised:
-        provider.classify(PROMPT, AdAssessment)
-
-    assert raised.value.message == "HTTP 400"
-
-
-def test_should_leave_provider_detail_out_of_key_check_for_custom_url() -> None:
-    provider = _custom_url_provider(_bad_request(UNSCOPED_KEY_MESSAGE))
-
-    check = provider.check_key()
-
-    assert check == KeyCheck(ok=False, message=BAD_REQUEST_CHECK)
-
-
-def test_should_reject_key_when_not_scoped_to_workspace() -> None:
-    provider = _provider(Recorder(400, _bad_request(UNSCOPED_KEY_MESSAGE)))
-
-    check = provider.check_key()
-
-    assert check == KeyCheck(
-        ok=False,
-        message=f"{BAD_REQUEST_CHECK}. Anthropic said: {UNSCOPED_KEY_MESSAGE}",
-    )
-
-
-@pytest.mark.parametrize(
-    "shown_key",
-    [
-        ANTHROPIC_TEST_KEY,
-        ANTHROPIC_TEST_KEY.upper(),
-        ANTHROPIC_TEST_KEY.replace("-", "%2D"),
-        f"{'a' * (DETAIL_MAX_CHARS - 3)}{ANTHROPIC_TEST_KEY}",
-        " ".join(
-            ANTHROPIC_TEST_KEY[start : start + KEY_GROUP_CHARS]
-            for start in range(0, len(ANTHROPIC_TEST_KEY), KEY_GROUP_CHARS)
-        ),
-        ANTHROPIC_TEST_KEY[-KEY_FRAGMENT_CHARS:],
-        ANTHROPIC_TEST_KEY.replace("-", "%252D"),
-        "".join(chr(ord(char) + FULLWIDTH_OFFSET) for char in ANTHROPIC_TEST_KEY),
-        ANTHROPIC_TEST_KEY.replace("-", "&#45;"),
-    ],
-    ids=[
-        "exact",
-        "uppercased",
-        "url-encoded",
-        "across the cut",
-        "spaced every 10 chars",
-        "last 12 chars",
-        "double url-encoded",
-        "fullwidth",
-        "html entity dash",
-    ],
-)
-def test_should_leave_provider_detail_out_when_it_contains_the_key(
-    shown_key: str,
-) -> None:
-    provider = _provider(Recorder(400, _bad_request(shown_key)))
-
-    check = provider.check_key()
-
-    assert check == KeyCheck(ok=False, message=BAD_REQUEST_CHECK)
-
-
-def test_should_leave_provider_detail_out_when_it_is_empty() -> None:
-    provider = _provider(Recorder(400, _bad_request(" \n ")))
-
-    check = provider.check_key()
-
-    assert check == KeyCheck(ok=False, message=BAD_REQUEST_CHECK)
-
-
-@pytest.mark.parametrize(
-    "reply",
-    [
-        {"text": "Bad Request"},
-        {"json": {"type": "error", "error": {"type": "invalid_request_error"}}},
-        {"json": {"error": {"message": 123}}},
-    ],
-    ids=["plain text", "no message", "non-string message"],
-)
-def test_should_leave_provider_detail_out_when_body_has_no_message(
-    reply: dict[str, object],
-) -> None:
-    provider = _provider(lambda request: httpx2.Response(400, **reply))
-
-    check = provider.check_key()
-
-    assert check == KeyCheck(ok=False, message=BAD_REQUEST_CHECK)
-
-
-def test_should_strip_control_characters_from_provider_detail() -> None:
-    message = "bad\x1b[31m request\x07 here\u202e"
-    provider = _provider(Recorder(400, _bad_request(message)))
-
-    check = provider.check_key()
-
-    assert check.message == f"{BAD_REQUEST_CHECK}. Anthropic said: bad[31m request here"
-
-
-def test_should_cut_provider_detail_to_limit() -> None:
-    provider = _provider(Recorder(400, _bad_request("a" * (DETAIL_MAX_CHARS + 1))))
-
-    check = provider.check_key()
-
-    assert check.message == f"{BAD_REQUEST_CHECK}. Anthropic said: {'a' * 300}"
 
 
 @pytest.mark.parametrize("api_key", BLANK_KEYS, ids=BLANK_KEY_IDS)

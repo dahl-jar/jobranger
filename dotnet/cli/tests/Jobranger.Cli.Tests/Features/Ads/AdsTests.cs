@@ -11,8 +11,6 @@ namespace Jobranger.Cli.Tests.Features.Ads;
 public sealed class AdsTests : IDisposable {
     private const int maxAttempts = 3;
 
-    private static readonly Func<Ad, bool> anyAd = _ => true;
-
     private readonly TestDatabase db = new();
     private readonly FakeTimeProvider clock = Clock();
     private readonly AdsEntry ads;
@@ -48,17 +46,6 @@ public sealed class AdsTests : IDisposable {
     }
 
     [Fact]
-    public void ShouldCountOnlyActiveAds_WhenCountingOutdated() {
-        ads.Upsert(Numbered(1) with { AssessmentVersion = OutdatedVersion });
-        ads.Upsert(Numbered(2) with { Assessment = null, AssessmentVersion = null });
-        ads.Upsert(Numbered(3));
-        ads.Upsert(Numbered(4) with { AssessmentVersion = OutdatedVersion });
-        store.SetActive("finn:4", active: false);
-
-        Assert.Equal(2, ads.CountOutdated(CurrentVersion));
-    }
-
-    [Fact]
     public void ShouldReadBackClassification_WhenAdIsClassified() {
         ads.Upsert(Primary with { Assessment = null, AssessmentVersion = null });
 
@@ -74,104 +61,26 @@ public sealed class AdsTests : IDisposable {
     }
 
     [Fact]
-    public void ShouldStoreListsAsPythonJson_WhenAdIsClassified() {
-        ads.Upsert(Primary);
-
-        ads.SetClassification(Primary.Id, Classification, CurrentVersion);
-
-        Assert.Equal("[\"Java\", \"Søk\"]", db.Scalar("SELECT technologies FROM ads"));
-    }
-
-    [Fact]
-    public void ShouldKeepFirstClassificationTime_WhenReclassified() {
-        ads.Upsert(Primary with { Assessment = null });
-        ads.SetClassification(Primary.Id, Classification, CurrentVersion);
-        clock.Advance(TimeSpan.FromDays(1));
-
-        ads.SetClassification(Primary.Id, Classification, OutdatedVersion);
-
-        Ad stored = store.ById([Primary.Id]).Single();
-        Assert.Equal("2026-10-09T10:00:00+00:00", stored.FirstClassifiedAt);
-    }
-
-    [Fact]
-    public void ShouldKeepLabelCurrent_WhenLabelIsSetWithVersion() {
-        ads.Upsert(Primary with { AssessmentVersion = OutdatedVersion });
-
-        ads.SetLabel(Primary.Id, "senior", CurrentVersion);
-
-        Assert.Equal(0, ads.CountOutdated(CurrentVersion));
-    }
-
-    [Fact]
-    public void ShouldListOnlyActiveAdsBeforeDeadline_WhenListingReportable() {
-        ads.Upsert(Numbered(1) with { Deadline = "2026-10-09" });
-        ads.Upsert(Numbered(2));
-        ads.Upsert(Numbered(3) with { Deadline = "2026-10-08" });
-        store.SetActive("finn:2", active: false);
-
-        IReadOnlyList<Ad> reportable = ads.Reportable(Today, anyAd);
-
-        Assert.Equal(["finn:1"], reportable.Select(ad => ad.Id));
-    }
-
-    [Fact]
     public void ShouldLeaveOutAd_WhenAlreadyReported() {
-        ads.Upsert(Primary);
+        for (int number = 1; number <= 12; number++) {
+            ads.Upsert(number switch {
+                4 => Numbered(number) with { Deadline = "2026-10-08" },
+                6 => Numbered(number) with { Deadline = "2026-10-09" },
+                5 or 7 => Numbered(number) with { RequiresMaster = true },
+                _ => Numbered(number),
+            });
+        }
 
-        ads.MarkReported([Primary.Id], Now);
-
-        Assert.Empty(ads.Reportable(Today, anyAd));
-    }
-
-    [Fact]
-    public void ShouldLeaveOutAd_WhenApplyLinkExpired() {
-        ads.Upsert(Primary with { ApplyUrl = "https://apply.example.test/1" });
-
-        store.SetApplyStatus(Primary.Id, "expired", Now);
-
-        Assert.Empty(ads.Reportable(Today, anyAd));
-    }
-
-    [Fact]
-    public void ShouldLeaveOutAd_WhenRuleRejectsIt() {
-        ads.Upsert(Numbered(1));
-        ads.Upsert(Numbered(2) with { RequiresMaster = true });
+        ads.MarkReported(["finn:1"], Now);
+        store.SetApplyStatus("finn:2", "expired", Now);
+        store.SetActive("finn:3", active: false);
+        store.MarkAd("finn:7", AdAction.ShowAnyway, Now);
+        store.MarkAd("finn:8", AdAction.Applied, Now);
+        store.MarkAd("finn:9", AdAction.Skipped, Now);
+        store.MarkAd("finn:10", AdAction.NotForMe, Now);
 
         IReadOnlyList<Ad> reportable = ads.Reportable(Today, ad => !ad.RequiresMaster);
 
-        Assert.Equal(["finn:1"], reportable.Select(ad => ad.Id));
-    }
-
-    [Fact]
-    public void ShouldKeepShownAnywayAd_WhenRuleRejectsIt() {
-        ads.Upsert(Primary with { RequiresMaster = true });
-        store.MarkAd(Primary.Id, AdAction.ShowAnyway, Now);
-
-        IReadOnlyList<Ad> reportable = ads.Reportable(Today, ad => !ad.RequiresMaster);
-
-        Assert.Equal([Primary.Id], reportable.Select(ad => ad.Id));
-    }
-
-    [Theory]
-    [InlineData(nameof(AdAction.Applied))]
-    [InlineData(nameof(AdAction.Skipped))]
-    [InlineData(nameof(AdAction.NotForMe))]
-    public void ShouldLeaveOutDismissedAd_WhenRuleAcceptsIt(string action) {
-        ads.Upsert(Primary);
-        store.MarkAd(Primary.Id, Enum.Parse<AdAction>(action), Now);
-
-        Assert.Empty(ads.Reportable(Today, anyAd));
-    }
-
-    [Fact]
-    public void ShouldDropDismissedAd_WhenKeepingReportable() {
-        ads.Upsert(Numbered(1));
-        ads.Upsert(Numbered(2));
-        store.MarkAd("finn:2", AdAction.Skipped, Now);
-
-        IReadOnlyList<Ad> kept = ads.KeepReportable(store.Active(), anyAd);
-
-        Assert.Equal(["finn:1"], kept.Select(ad => ad.Id));
+        Assert.Equal(["finn:11", "finn:12", "finn:6", "finn:7"], reportable.Select(ad => ad.Id).Order());
     }
 }

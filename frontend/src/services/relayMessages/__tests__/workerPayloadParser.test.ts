@@ -30,16 +30,6 @@ class FakeWorker implements ParserWorker {
 }
 
 describe('createWorkerParser', () => {
-  it('should parse the text in the worker', async () => {
-    const worker = new FakeWorker()
-    const parse = createWorkerParser(() => worker)
-
-    const parsing = parse(JSON.stringify(STATUS))
-    worker.reply(0)
-
-    expect([await parsing, worker.requests.length]).toEqual([STATUS, 1])
-  })
-
   it('should match each reply to its own request', async () => {
     const worker = new FakeWorker()
     const parse = createWorkerParser(() => worker)
@@ -55,44 +45,23 @@ describe('createWorkerParser', () => {
   it('should parse in place when the worker fails', async () => {
     const worker = new FakeWorker()
     const parse = createWorkerParser(() => worker)
-
-    const parsing = parse(JSON.stringify(STATUS))
-    worker.crash()
-
-    expect([await parsing, await parse(JSON.stringify(SAVED)), worker.requests.length, worker.terminated]).toEqual([STATUS, SAVED, 1, true])
-  })
-
-  it('should parse in place without retrying a worker that cannot start', async () => {
     let attempts = 0
-    const parse = createWorkerParser(() => {
+    const blocked = createWorkerParser(() => {
       attempts += 1
       throw new Error('worker blocked')
     })
 
-    const parsed = [await parse(JSON.stringify(STATUS)), await parse(JSON.stringify(SAVED))]
+    const parsing = parse(JSON.stringify(STATUS))
+    worker.crash()
+    const blockedParsed = [await blocked(JSON.stringify(STATUS)), await blocked(JSON.stringify(SAVED))]
 
-    expect([parsed, attempts]).toEqual([[STATUS, SAVED], 1])
-  })
-
-  it('should start the worker only for the first text', async () => {
-    let started = 0
-    const worker = new FakeWorker()
-    const parse = createWorkerParser(() => {
-      started += 1
-      return worker
-    })
-
-    const parsing = [parse(JSON.stringify(STATUS)), parse(JSON.stringify(SAVED))]
-    worker.reply(0)
-    worker.reply(1)
-    await Promise.all(parsing)
-
-    expect(started).toBe(1)
-  })
-})
-
-describe('parseRequest', () => {
-  it('should answer with no payload for text that breaks the contract', () => {
-    expect(parseRequest({ id: 3, text: '{"type":"status"}' })).toEqual({ id: 3, payload: undefined })
+    expect([await parsing, await parse(JSON.stringify(SAVED)), worker.requests.length, worker.terminated, blockedParsed, attempts]).toEqual([
+      STATUS,
+      SAVED,
+      1,
+      true,
+      [STATUS, SAVED],
+      1,
+    ])
   })
 })

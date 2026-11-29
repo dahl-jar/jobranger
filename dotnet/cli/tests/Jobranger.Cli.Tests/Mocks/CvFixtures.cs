@@ -17,7 +17,6 @@ internal static class CvFixtures {
     private const string documentMember = "word/document.xml";
     private const string pdfFont = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
     private const string transitionalWord = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-    private const string strictWord = "http://purl.oclc.org/ooxml/wordprocessingml/main";
     private const string wordNamespaces =
         "xmlns:w=\"" + transitionalWord + "\" "
         + "xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" "
@@ -36,14 +35,10 @@ internal static class CvFixtures {
 
     public static string CvPdf { get; } = TestFile("cv_user.pdf");
 
-    public static string CvMarkdown { get; } = TestFile("cv_user.md");
-
     public static string Muxer { get; } = Path.GetFullPath(Path.Combine(
         RuntimeEnvironment.GetRuntimeDirectory(), string.Concat(Enumerable.Repeat("../", runtimeDepth)), dotnetName));
 
     public static string WorkerDll { get; } = Path.Combine(AppContext.BaseDirectory, workerAssembly);
-
-    public static byte[] PdfUpload { get; } = "%PDF-"u8.ToArray();
 
     [UnsupportedOSPlatform("windows")]
     public static CvWorkerRunner Runner(
@@ -73,9 +68,6 @@ internal static class CvFixtures {
         }
         return null;
     }
-
-    public static byte[] PlainStream(string content) =>
-        Encoding.Latin1.GetBytes($"<< /Length {content.Length} >>\nstream\n{content}\nendstream");
 
     public static byte[] FlateStream(byte[] content) {
         using MemoryStream compressed = new();
@@ -131,15 +123,6 @@ internal static class CvFixtures {
         $"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:{root} {wordNamespaces}>{body}</w:{root}>");
 
     public static byte[] Document(string body) => WordPart("document", $"<w:body>{body}</w:body>");
-
-    public static byte[] StrictDocument(string body) =>
-        Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Document(body)).Replace(transitionalWord, strictWord, StringComparison.Ordinal));
-
-    public static byte[] PaddedPart(Func<string, byte[]> part, int size) {
-        string body = Paragraph("x");
-        int padding = size - part(body).Length;
-        return part(new string(' ', padding) + body);
-    }
 
     public static byte[] Docx(byte[]? mainPart, params (string Name, byte[] Content)[] parts) {
         using MemoryStream output = new();

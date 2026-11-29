@@ -78,3 +78,7 @@ ID 2487  IKT-konsulent innan drift, informasjonssikkerheit og beredskap - IKT ei
 Systemkonsulent, IT arbeidar, IKT
 Mobilutviklere
 Mobile Engineers
+Backend-utvikler
+Trainee 2027
+Java-konsulent
+Rådgiver KI

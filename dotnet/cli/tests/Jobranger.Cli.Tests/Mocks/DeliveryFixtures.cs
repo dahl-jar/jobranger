@@ -41,11 +41,6 @@ internal static class DeliveryFixtures {
 
     public static readonly EmailConfig ResendEmail = new() { On = true, Address = Address, Via = EmailVia.Resend };
 
-    public static void AssertOneOperationPassed(FakeTimeProvider time, DateTimeOffset started) {
-        TimeSpan passed = time.GetUtcNow() - started;
-        Assert.InRange(passed, SendLimits.Operation, (SendLimits.Operation * 2) - TimeSpan.FromTicks(1));
-    }
-
     public static AppConfig Config(EmailConfig email, bool website = false) => new() {
         Profile = new ProfileRef("profile.yaml"),
         Targets = MatchingFixtures.AllRoles(),

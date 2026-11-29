@@ -22,12 +22,15 @@ describe('app views in bokmål', () => {
   warmRoutes(routes)
 
   it.each([
+    '/',
     '/demo/today',
     '/demo/active',
     '/demo/hidden',
+    '/demo/hidden?reason=years',
     '/demo/closed',
     '/demo/all',
     '/demo/ad?id=nav-havbris',
+    '/demo/ad?id=nav-missing',
     '/demo/applications',
     '/demo/applications/2',
     '/demo/settings/search',

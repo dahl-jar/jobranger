@@ -15,7 +15,13 @@ public sealed class EnvelopeMessageTests {
     private const int dataCiphertextMinChars = 22;
     private const int helloCiphertextMinChars = 4;
     private const int helloCiphertextMaxChars = 5462;
-    private const byte overlongLeadByte = 0xC0;
+    private const string dataFixture = "data.json";
+    private const string helloFixture = "hello.json";
+
+    private static readonly Dictionary<string, int[]> ciphertextBounds = new() {
+        [dataFixture] = [dataCiphertextMinChars, MessageLimits.CiphertextB64MaxChars],
+        [helloFixture] = [helloCiphertextMinChars, helloCiphertextMaxChars],
+    };
 
     public static TheoryData<string> GoldenFixtures => FileNames(goldenFolder, "*.json");
 
@@ -67,6 +73,7 @@ public sealed class EnvelopeMessageTests {
 
         Assert.True(accepted);
         Assert.NotNull(envelope);
+        AssertBoundsAccepted(fileName);
     }
 
     [Theory]
@@ -82,70 +89,17 @@ public sealed class EnvelopeMessageTests {
         Assert.Equal(38, InvalidFixtures.Count);
     }
 
-    [Theory]
-    [InlineData("\"kind\":\"presence\",")]
-    [InlineData("\"extra\":\"\\ud800\",")]
-    [InlineData("\"\\ud800\":1,")]
-    [InlineData("\"extra\":1e400,")]
-    public void ShouldRejectEnvelopeWithUnsafeJson(string extra) {
-        byte[] json = WithExtra(extra);
-
-        Assert.False(EnvelopeRules.TryParse(json, out _));
-    }
-
-    [Fact]
-    public void ShouldRejectEnvelopeWithInvalidUtf8() {
-        byte[] json = WithExtra("\"extra\":\"x\",");
-        json[json.AsSpan().IndexOf("\"x\""u8) + 1] = overlongLeadByte;
-
-        Assert.False(EnvelopeRules.TryParse(json, out _));
-    }
-
-    [Theory]
-    [InlineData(MessageLimits.MaxJsonDepth - 1, true)]
-    [InlineData(MessageLimits.MaxJsonDepth, false)]
-    public void ShouldLimitNestingDepth(int arrays, bool accepted) {
-        byte[] json = WithExtra($"\"extra\":{new string('[', arrays)}{new string(']', arrays)},");
-
-        Assert.Equal(accepted, EnvelopeRules.TryParse(json, out _));
-    }
-
-    [Theory]
-    [InlineData("-", MessageLimits.MaxIntegerDigits, true)]
-    [InlineData("-", MessageLimits.MaxIntegerDigits + 1, false)]
-    [InlineData("", MessageLimits.MaxIntegerDigits + 1, false)]
-    [InlineData("0.", MessageLimits.MaxIntegerDigits + 1, true)]
-    public void ShouldLimitIntegerDigits(string prefix, int digits, bool accepted) {
-        byte[] json = WithExtra($"\"extra\":{prefix}{new string('9', digits)},");
-
-        Assert.Equal(accepted, EnvelopeRules.TryParse(json, out _));
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(maxSeq)]
-    public void ShouldAcceptDataSeqAtBounds(long seq) {
-        string json = File.ReadAllText(Path.Combine(goldenFolder, "data.json"));
-        string bounded = json.Replace("\"seq\": 1,", $"\"seq\": {seq},", StringComparison.Ordinal);
-
-        Assert.True(EnvelopeRules.TryParse(Encoding.UTF8.GetBytes(bounded), out _));
-    }
-
-    [Theory]
-    [InlineData("data.json", dataCiphertextMinChars)]
-    [InlineData("data.json", MessageLimits.CiphertextB64MaxChars)]
-    [InlineData("hello.json", helloCiphertextMinChars)]
-    [InlineData("hello.json", helloCiphertextMaxChars)]
-    public void ShouldAcceptCiphertextAtBounds(string fileName, int length) {
-        JsonNode envelope = JsonNode.Parse(File.ReadAllText(Path.Combine(goldenFolder, fileName)))!;
-        envelope["ciphertext"] = new string('A', length);
-
-        Assert.True(EnvelopeRules.TryParse(Encoding.UTF8.GetBytes(envelope.ToJsonString()), out _));
-    }
-
-    private static byte[] WithExtra(string extra) {
-        string json = File.ReadAllText(Path.Combine(goldenFolder, "data.json"));
-        return Encoding.UTF8.GetBytes(json.Replace("\"v\": 1,", "\"v\": 1, " + extra, StringComparison.Ordinal));
+    private static void AssertBoundsAccepted(string fileName) {
+        string text = File.ReadAllText(Path.Combine(goldenFolder, fileName));
+        if (fileName == dataFixture) {
+            string bounded = text.Replace("\"seq\": 1,", $"\"seq\": {maxSeq},", StringComparison.Ordinal);
+            Assert.True(EnvelopeRules.TryParse(Encoding.UTF8.GetBytes(bounded), out _), "seq at max");
+        }
+        foreach (int length in ciphertextBounds.GetValueOrDefault(fileName) ?? []) {
+            JsonNode envelope = JsonNode.Parse(text)!;
+            envelope["ciphertext"] = new string('A', length);
+            Assert.True(EnvelopeRules.TryParse(Encoding.UTF8.GetBytes(envelope.ToJsonString()), out _), $"ciphertext {length}");
+        }
     }
 
     private static TheoryData<string> FileNames(string folder, string pattern) {

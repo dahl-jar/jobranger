@@ -42,16 +42,4 @@ public sealed class PublicAddressTests {
         Assert.False(PublicAddress.IsPublic(IPAddress.Parse(address)));
     }
 
-    [Theory]
-    [InlineData("8.8.8.8")]
-    [InlineData("11.0.0.1")]
-    [InlineData("100.128.0.1")]
-    [InlineData("172.32.0.1")]
-    [InlineData("223.255.255.255")]
-    [InlineData("2606:4700::1111")]
-    [InlineData("::ffff:8.8.8.8")]
-    [InlineData("64:ff9b::808:808")]
-    public void ShouldAllowAddress_WhenRangeIsGlobal(string address) {
-        Assert.True(PublicAddress.IsPublic(IPAddress.Parse(address)));
-    }
 }

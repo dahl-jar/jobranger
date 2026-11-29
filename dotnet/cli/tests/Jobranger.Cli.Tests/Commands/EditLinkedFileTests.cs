@@ -11,6 +11,9 @@ public sealed class EditLinkedFileTests : IDisposable {
     private const string edited = "new text\n";
     private const string targetName = "dotfile";
     private const string missingTarget = "missing/dotfile";
+    private const string guidanceCommand = "guidance";
+    private const string configCommand = "config";
+    private const string aboutCommand = "about";
 
     private readonly TempDir temp = new();
     private readonly RecordingConsole console = new();
@@ -28,60 +31,41 @@ public sealed class EditLinkedFileTests : IDisposable {
         temp.Dispose();
     }
 
-    [Fact]
-    public async Task ShouldWriteLinkTarget_WhenConfigIsLink() {
-        string text = "# my comment\n" + EditFixtures.Config(EditFixtures.NoModel);
-        string target = LinkTo(paths.ConfigPath(), EditFixtures.Config(EditFixtures.NoModel));
-
-        await RunConfigAsync(EditFixtures.Writes(text));
-
-        Assert.Equal(text, File.ReadAllText(target));
-        Assert.NotNull(new FileInfo(paths.ConfigPath()).LinkTarget);
-    }
-
-    [Fact]
-    public async Task ShouldWriteLinkTarget_WhenGuidanceIsLink() {
-        string target = LinkTo(paths.GuidancePath(), "old\n");
-
-        await RunGuidanceAsync(EditFixtures.Writes(edited), GuidanceEditCommand.CommandName);
-
-        Assert.Equal(edited, File.ReadAllText(target));
-        Assert.NotNull(new FileInfo(paths.GuidancePath()).LinkTarget);
-    }
-
-    [Fact]
-    public async Task ShouldWriteLinkTarget_WhenContextIsLink() {
-        string target = LinkTo(paths.ContextPath(), "about: old\ndocs: []\n");
-
-        await RunAboutAsync(EditFixtures.Writes(edited));
-
-        Assert.Contains("new text", File.ReadAllText(target), StringComparison.Ordinal);
-        Assert.NotNull(new FileInfo(paths.ContextPath()).LinkTarget);
-    }
-
-    [Fact]
-    public async Task ShouldKeepLink_WhenGuidanceIsReset() {
-        string target = LinkTo(paths.GuidancePath(), "old\n");
-
-        await RunGuidanceAsync(EditFixtures.Exits(0), GuidanceResetCommand.CommandName);
-
-        Assert.Empty(File.ReadAllText(target));
-        Assert.NotNull(new FileInfo(paths.GuidancePath()).LinkTarget);
-    }
-
-    [Fact]
-    public async Task ShouldKeepTargetFolderMode_WhenFileIsLink() {
+    [Theory]
+    [InlineData(guidanceCommand)]
+    [InlineData(configCommand)]
+    [InlineData(aboutCommand)]
+    public async Task ShouldWriteLinkTarget_WhenGuidanceIsLink(string command) {
         string folder = temp.File("dotfiles");
         Directory.CreateDirectory(folder);
-        string target = Path.Combine(folder, targetName);
-        File.WriteAllText(target, "old\n");
         File.SetUnixFileMode(folder, FileModes.SharedDir);
-        File.CreateSymbolicLink(paths.GuidancePath(), target);
+        string target = Path.Combine(folder, targetName);
+        string configText = EditFixtures.Config(EditFixtures.NoModel);
+        (string link, string initial, string written) = command switch {
+            configCommand => (paths.ConfigPath(), configText, "# my comment\n" + configText),
+            aboutCommand => (paths.ContextPath(), "about: old\ndocs: []\n", edited),
+            _ => (paths.GuidancePath(), "old\n", edited),
+        };
+        Func<FakeEditorProcess, Task<int>> run = command switch {
+            configCommand => RunConfigAsync,
+            aboutCommand => RunAboutAsync,
+            _ => RunGuidanceEditAsync,
+        };
+        File.WriteAllText(target, initial);
+        File.CreateSymbolicLink(link, target);
 
-        int exit = await RunGuidanceAsync(EditFixtures.Writes(edited), GuidanceEditCommand.CommandName);
+        int exit = await run(EditFixtures.Writes(written));
 
         Assert.Equal(CliExitCodes.Ok, exit);
-        Assert.Equal((edited, FileModes.SharedDir), (File.ReadAllText(target), File.GetUnixFileMode(folder)));
+        Assert.Contains(written.Trim(), File.ReadAllText(target), StringComparison.Ordinal);
+        if (command == guidanceCommand) {
+            await RunGuidanceAsync(EditFixtures.Exits(0), GuidanceResetCommand.CommandName);
+            Assert.Empty(File.ReadAllText(target));
+        }
+
+        Assert.Equal(
+            (true, FileModes.SharedDir),
+            (new FileInfo(link).LinkTarget is not null, File.GetUnixFileMode(folder)));
     }
 
     [Fact]
@@ -104,18 +88,14 @@ public sealed class EditLinkedFileTests : IDisposable {
         Assert.NotNull(new FileInfo(paths.GuidancePath()).LinkTarget);
     }
 
-    private string LinkTo(string link, string content) {
-        string target = temp.File(targetName);
-        File.WriteAllText(target, content);
-        File.CreateSymbolicLink(link, target);
-        return target;
-    }
-
     private Task<int> RunGuidanceAsync(FakeEditorProcess editor, string subcommand) {
         GuidanceCommand command = new(
             EditFixtures.Services(environment, console), EditFixtures.EditServices(environment, editor));
         return EditFixtures.InvokeAsync(command, console, GuidanceCommand.CommandName, subcommand);
     }
+
+    private Task<int> RunGuidanceEditAsync(FakeEditorProcess editor) =>
+        RunGuidanceAsync(editor, GuidanceEditCommand.CommandName);
 
     private Task<int> RunAboutAsync(FakeEditorProcess editor) {
         AboutCommand command = new(

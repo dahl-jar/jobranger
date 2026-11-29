@@ -1,0 +1,6 @@
+version: 1
+profile:
+  path: ~/profile.yaml
+targets:
+  limits:
+    levels: [intern]

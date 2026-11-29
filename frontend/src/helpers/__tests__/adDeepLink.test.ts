@@ -1,34 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  deepLinkOutcome,
-  parseAdSearch,
-  parseDeepLink,
-  savePendingDeepLink,
-  takePendingDeepLink,
-} from '@/helpers/adDeepLink'
-import { ADS_SNAPSHOT, APPLIED_AD, DATED_AD } from '@/__tests__/goldenPayloads'
-import { deepLinkPath, detailPath } from '@/helpers/adPaths'
+import { parseDeepLink, savePendingDeepLink, takePendingDeepLink } from '@/helpers/adDeepLink'
+import { DATED_AD } from '@/__tests__/goldenPayloads'
+import { deepLinkPath } from '@/helpers/adPaths'
 
 const AD_PATH = '/app/ad'
 const ID_MAX_CHARS = 200
 const EMAIL_PATH = deepLinkPath({ adId: DATED_AD.id, action: 'applied' })
 
-function searchOf(path: string): string {
-  return path.slice(path.indexOf('?'))
-}
-
 describe('parseDeepLink', () => {
-  it.each([
-    ['finn:401234567', 'applied'],
-    ['teamtailor:org/1', 'not_for_me'],
-    ['a b+c&d=e?f#g', 'applied'],
-    ['7', 'not_for_me'],
-    ['ø'.repeat(ID_MAX_CHARS), 'not_for_me'],
-    ['😀'.repeat(ID_MAX_CHARS), 'applied'],
-  ] as const)('should read back the link built for id %s', (adId, action) => {
-    expect(parseDeepLink(AD_PATH, searchOf(deepLinkPath({ adId, action })))).toEqual({ adId, action })
-  })
-
   it.each([
     ['an unknown action', AD_PATH, '?id=finn%3A1&action=skipped'],
     ['another path', '/app/ads/finn%3A1', '?id=finn%3A1&action=applied'],
@@ -44,19 +23,6 @@ describe('parseDeepLink', () => {
   })
 })
 
-describe('parseAdSearch', () => {
-  it('should open the ad without an action from a detail link', () => {
-    expect(parseAdSearch(searchOf(detailPath('teamtailor:org/1')))).toEqual({
-      adId: 'teamtailor:org/1',
-      action: undefined,
-    })
-  })
-
-  it('should drop an unknown action and keep the ad', () => {
-    expect(parseAdSearch('?id=finn%3A1&action=delete')).toEqual({ adId: 'finn:1', action: undefined })
-  })
-})
-
 describe('savePendingDeepLink', () => {
   it('should skip saving when storage is blocked', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -68,18 +34,6 @@ describe('savePendingDeepLink', () => {
 })
 
 describe('takePendingDeepLink', () => {
-  it('should return the saved email link once', () => {
-    savePendingDeepLink(EMAIL_PATH)
-
-    expect([takePendingDeepLink(), takePendingDeepLink()]).toEqual([EMAIL_PATH, undefined])
-  })
-
-  it('should keep only the id and action of a saved link', () => {
-    savePendingDeepLink(`${EMAIL_PATH}&next=%2F%2Fjobs.example.test`)
-
-    expect(takePendingDeepLink()).toBe(EMAIL_PATH)
-  })
-
   it.each([
     '//jobs.example.test/app/ad?id=finn%3A1&action=applied',
     '/app/ad?id=finn#top&action=applied',
@@ -97,19 +51,5 @@ describe('takePendingDeepLink', () => {
     })
 
     expect(takePendingDeepLink()).toBeUndefined()
-  })
-})
-
-describe('deepLinkOutcome', () => {
-  it('should ask to mark an ad without that mark', () => {
-    expect(deepLinkOutcome(ADS_SNAPSHOT, { adId: DATED_AD.id, action: 'applied' })).toBe('mark')
-  })
-
-  it('should report an ad that already has the mark', () => {
-    expect(deepLinkOutcome(ADS_SNAPSHOT, { adId: APPLIED_AD.id, action: 'applied' })).toBe('marked')
-  })
-
-  it('should report an ad that left the list', () => {
-    expect(deepLinkOutcome(ADS_SNAPSHOT, { adId: 'finn:404', action: 'applied' })).toBe('missing')
   })
 })

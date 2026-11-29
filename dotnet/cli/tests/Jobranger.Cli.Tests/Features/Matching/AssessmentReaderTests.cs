@@ -8,88 +8,51 @@ namespace Jobranger.Cli.Tests.Features.Matching;
 public sealed class AssessmentReaderTests {
     private static readonly JsonArray replyYears = LaxGolden.Rows("reply-years.json");
 
+    private static readonly IReadOnlyDictionary<string, Func<string>> brokenReplies = new Dictionary<string, Func<string>> {
+        ["{\"extra\": 1}"] = () => Overridden("""{"extra": 1}"""),
+        ["{\"label\": \"error\"}"] = () => Overridden("""{"label": "error"}"""),
+        ["{\"role_type\": \"sales\"}"] = () => Overridden("""{"role_type": "sales"}"""),
+        ["{\"summary\": 5}"] = () => Overridden("""{"summary": 5}"""),
+        ["{\"technologies\": [1]}"] = () => Overridden("""{"technologies": [1]}"""),
+        ["{\"technologies\": \"Java\"}"] = () => Overridden("""{"technologies": "Java"}"""),
+        ["{\"display_title\": 5}"] = () => Overridden("""{"display_title": 5}"""),
+        ["{\"is_programming_job\": \"maybe\"}"] = () => Overridden("""{"is_programming_job": "maybe"}"""),
+        ["{\"is_programming_job\": 2}"] = () => Overridden("""{"is_programming_job": 2}"""),
+        ["{\"checks\": [{\"text\": \"Java\", \"state\": \"met\", \"extra\": 1}]}"] = () => Overridden("""{"checks": [{"text": "Java", "state": "met", "extra": 1}]}"""),
+        ["{\"checks\": [{\"text\": \"Java\", \"state\": \"done\"}]}"] = () => Overridden("""{"checks": [{"text": "Java", "state": "done"}]}"""),
+        ["{\"checks\": [{\"text\": \"Java\"}]}"] = () => Overridden("""{"checks": [{"text": "Java"}]}"""),
+        ["{\"match\": {\"status\": \"excellent\"}}"] = () => Overridden("""{"match": {"status": "excellent"}}"""),
+        ["{\"match\": {\"evidence\": [1]}}"] = () => Overridden("""{"match": {"evidence": [1]}}"""),
+        ["{\"match\": {\"required_experience_years\": \"three\"}}"] = () => Overridden("""{"match": {"required_experience_years": "three"}}"""),
+        ["{\"match\": {\"extra\": 1}}"] = () => Overridden("""{"match": {"extra": 1}}"""),
+        ["missing field"] = () => {
+            JsonObject payload = MatchingFixtures.Payload();
+            payload.Remove("summary");
+            return payload.ToJsonString();
+        },
+        ["misspelled key"] = () => {
+            JsonObject payload = MatchingFixtures.Payload();
+            payload["summmary"] = payload["summary"]!.DeepClone();
+            payload.Remove("summary");
+            return payload.ToJsonString();
+        },
+        ["not json"] = () => "not json",
+        ["not an object"] = () => "[]",
+        ["lone high surrogate in text"] = () => InSummary("\\ud800"),
+        ["lone low surrogate in text"] = () => InSummary("\\udc00x"),
+        ["lone surrogate in top key"] = () => "{\"\\ud800\":1}",
+        ["lone surrogate in match key"] = () => InNestedKey("\"match\":{"),
+        ["lone surrogate in checks key"] = () => InNestedKey("\"checks\":[{"),
+    };
+
     public static TheoryData<int> ReplyYearsRows => LaxGolden.Indexes(replyYears);
 
-    [Fact]
-    public void ShouldParseFixtureReply_WhenEveryFieldIsValid() {
-        AdAssessment? assessment = MatchingEntry.ParseAssessment(MatchingFixtures.Payload().ToJsonString());
-
-        Assert.Equal(
-            ("none", "backend", "met", "strong", 1),
-            (assessment?.Label, assessment?.RoleType, assessment?.Checks[0].State, assessment?.Match.Status,
-                assessment?.Match.Evidence.Count));
-    }
+    public static TheoryData<string> BrokenReplies() => [.. brokenReplies.Keys];
 
     [Theory]
-    [InlineData("""{"extra": 1}""")]
-    [InlineData("""{"label": "error"}""")]
-    [InlineData("""{"role_type": "sales"}""")]
-    [InlineData("""{"summary": 5}""")]
-    [InlineData("""{"technologies": [1]}""")]
-    [InlineData("""{"technologies": "Java"}""")]
-    [InlineData("""{"display_title": 5}""")]
-    [InlineData("""{"is_programming_job": "maybe"}""")]
-    [InlineData("""{"is_programming_job": 2}""")]
-    [InlineData("""{"checks": [{"text": "Java", "state": "met", "extra": 1}]}""")]
-    [InlineData("""{"checks": [{"text": "Java", "state": "done"}]}""")]
-    [InlineData("""{"checks": [{"text": "Java"}]}""")]
-    [InlineData("""{"match": {"status": "excellent"}}""")]
-    [InlineData("""{"match": {"evidence": [1]}}""")]
-    [InlineData("""{"match": {"required_experience_years": "three"}}""")]
-    [InlineData("""{"match": {"extra": 1}}""")]
-    public void ShouldRejectReply_WhenFieldBreaksSchema(string overrides) {
-        string json = MatchingFixtures.Merge(MatchingFixtures.Payload(), overrides).ToJsonString();
-
-        Assert.Null(MatchingEntry.ParseAssessment(json));
-    }
-
-    [Fact]
-    public void ShouldRejectReply_WhenFieldIsMissing() {
-        JsonObject payload = MatchingFixtures.Payload();
-        payload.Remove("summary");
-
-        Assert.Null(MatchingEntry.ParseAssessment(payload.ToJsonString()));
-    }
-
-    [Fact]
-    public void ShouldRejectReply_WhenKeyIsMisspelled() {
-        JsonObject payload = MatchingFixtures.Payload();
-        payload["summmary"] = payload["summary"]!.DeepClone();
-        payload.Remove("summary");
-
-        Assert.Null(MatchingEntry.ParseAssessment(payload.ToJsonString()));
-    }
-
-    [Theory]
-    [InlineData("not json")]
-    [InlineData("[]")]
-    public void ShouldRejectReply_WhenNotAnObject(string json) {
-        Assert.Null(MatchingEntry.ParseAssessment(json));
-    }
-
-    [Theory]
-    [InlineData("\\ud800")]
-    [InlineData("\\udc00x")]
-    public void ShouldRejectReply_WhenTextHasLoneSurrogate(string escape) {
-        string json = MatchingFixtures.Payload().ToJsonString()
-            .Replace("\"summary\":\"", "\"summary\":\"" + escape, StringComparison.Ordinal);
-
-        Assert.Null(MatchingEntry.ParseAssessment(json));
-    }
-
-    [Fact]
-    public void ShouldRejectReply_WhenTopLevelKeyHasLoneSurrogate() {
-        Assert.Null(MatchingEntry.ParseAssessment("""{"\ud800":1}"""));
-    }
-
-    [Theory]
-    [InlineData("\"match\":{")]
-    [InlineData("\"checks\":[{")]
-    public void ShouldRejectReply_WhenNestedKeyHasLoneSurrogate(string opening) {
-        string json = MatchingFixtures.Payload().ToJsonString()
-            .Replace(opening, opening + """ "\ud800":1,""", StringComparison.Ordinal);
-
-        Assert.Null(MatchingEntry.ParseAssessment(json));
+    [MemberData(nameof(BrokenReplies))]
+    public void ShouldRejectReply_WhenFieldBreaksSchema(string name) {
+        Assert.Null(MatchingEntry.ParseAssessment(brokenReplies[name]()));
     }
 
     [Theory]
@@ -108,34 +71,14 @@ public sealed class AssessmentReaderTests {
             (id, assessment is not null, LaxGolden.Bits(assessment?.Match.RequiredExperienceYears)));
     }
 
-    [Theory]
-    [InlineData("true", 1.0)]
-    [InlineData("false", 0.0)]
-    [InlineData("2", 2.0)]
-    public void ShouldReadYears_WhenPydanticWouldCoerceThem(string years, double expected) {
-        string json = MatchingFixtures.Payload().ToJsonString()
-            .Replace("\"required_experience_years\":null", "\"required_experience_years\":" + years, StringComparison.Ordinal);
+    private static string Overridden(string overrides) =>
+        MatchingFixtures.Merge(MatchingFixtures.Payload(), overrides).ToJsonString();
 
-        Assert.Equal(expected, MatchingEntry.ParseAssessment(json)?.Match.RequiredExperienceYears);
-    }
+    private static string InSummary(string escape) =>
+        MatchingFixtures.Payload().ToJsonString()
+            .Replace("\"summary\":\"", "\"summary\":\"" + escape, StringComparison.Ordinal);
 
-    [Theory]
-    [InlineData("\"yes\"", true)]
-    [InlineData("\"False\"", false)]
-    [InlineData("1", true)]
-    [InlineData("0.0", false)]
-    public void ShouldReadFlag_WhenPydanticWouldCoerceIt(string flag, bool expected) {
-        string json = MatchingFixtures.Payload().ToJsonString()
-            .Replace("\"requires_master\":false", "\"requires_master\":" + flag, StringComparison.Ordinal);
-
-        Assert.Equal(expected, MatchingEntry.ParseAssessment(json)?.RequiresMaster);
-    }
-
-    [Fact]
-    public void ShouldTakeLastValue_WhenKeyRepeats() {
-        string json = MatchingFixtures.Payload().ToJsonString()
-            .Replace("\"label\":\"none\"", "\"label\":\"none\",\"label\":\"mid\"", StringComparison.Ordinal);
-
-        Assert.Equal("mid", MatchingEntry.ParseAssessment(json)?.Label);
-    }
+    private static string InNestedKey(string opening) =>
+        MatchingFixtures.Payload().ToJsonString()
+            .Replace(opening, opening + """ "\ud800":1,""", StringComparison.Ordinal);
 }

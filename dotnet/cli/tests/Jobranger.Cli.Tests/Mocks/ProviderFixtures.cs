@@ -14,8 +14,6 @@ internal static class ProviderFixtures {
     public const string OllamaModel = "llama3.2";
     public const string OllamaRoot = "http://box:11434";
     public const string OllamaUser = "user";
-    public const string OllamaPassword = "Secret42";
-    public const string OllamaCredentialRoot = "http://" + OllamaUser + userSeparator + OllamaPassword + "@box:11434";
     public const string ReplyText = "{\"is_programming_job\":true}";
     public const string ErrorBody = "{\"error\":{\"message\":\"failed\"}}";
     public const string AnthropicTimeout = "Request timed out or interrupted. This could be due to a network timeout, "

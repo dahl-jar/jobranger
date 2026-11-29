@@ -11,11 +11,9 @@ internal sealed class FakeSecretStore : ISecretStore {
 
     public Action? AfterWrite { get; set; }
 
-    public Queue<string> StaleReads { get; } = new();
-
     public Task<string?> ReadAsync(string name, CancellationToken cancellationToken) {
         ThrowIfBroken(name);
-        return Task.FromResult(StaleReads.TryDequeue(out string? stale) ? stale : Values.GetValueOrDefault(name));
+        return Task.FromResult(Values.GetValueOrDefault(name));
     }
 
     public Task WriteAsync(string name, string value, CancellationToken cancellationToken) {

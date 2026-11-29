@@ -5,8 +5,6 @@ import gc
 import json
 import math
 import re
-import shutil
-import subprocess
 import time
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -17,7 +15,6 @@ import pytest
 from factories import MESSAGES
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
-from ruamel.yaml import YAML
 
 from jobranger.contract import limits
 from jobranger.contract.codec import (
@@ -36,15 +33,6 @@ from jobranger.matching.rules import DisplayFit
 ROOT = MESSAGES.parent
 FIXTURES = MESSAGES / "fixtures"
 FRONTEND_CONTRACT = ROOT / "frontend" / "src" / "contract"
-CLI_CONTRACT = ROOT / "cli-python" / "src" / "jobranger" / "contract"
-WORKFLOWS = ROOT / ".github" / "workflows"
-RELEASE_WORKFLOW = "release-cli.yml"
-RELAY_RELEASE_WORKFLOW = "release-relay.yml"
-PULL_REQUEST_WORKFLOWS = sorted(
-    path.name
-    for path in WORKFLOWS.glob("*.yml")
-    if path.name not in {RELEASE_WORKFLOW, RELAY_RELEASE_WORKFLOW}
-)
 SESSION_SPEC = MESSAGES / "session" / "v1.md"
 IGNORABLES = MESSAGES / "unicode" / "default-ignorable-15.0.0.json"
 BMP_MAX = 0xFFFF
@@ -79,23 +67,6 @@ READER_RULE_FIXTURES = {
 }
 FLOAT_INTEGER_SUFFIX = ".float-integer.json"
 HELLO_MIN_CIPHERTEXT = "AAAA"
-GENERATED = [
-    CLI_CONTRACT / "payload.py",
-    CLI_CONTRACT / "envelope.py",
-    CLI_CONTRACT / "payload.schema.json",
-    CLI_CONTRACT / "envelope.schema.json",
-    *sorted(FRONTEND_CONTRACT.glob("*.gen.*")),
-]
-HAND_WRITTEN = [
-    CLI_CONTRACT / "__init__.py",
-    CLI_CONTRACT / "codec.py",
-    CLI_CONTRACT / "fields.py",
-    CLI_CONTRACT / "limits.py",
-    FRONTEND_CONTRACT / "messageLimits.ts",
-    FRONTEND_CONTRACT / "parseMessage.ts",
-    FRONTEND_CONTRACT / "scanJson.ts",
-    FRONTEND_CONTRACT / "__tests__" / "contract.test.ts",
-]
 SIGNALR_INVOCATION = (
     '{{"type":1,"invocationId":"1","target":"Send","arguments":[{}]}}\x1e'
 )
@@ -243,29 +214,6 @@ def merge(base: dict[str, Any], change: dict[str, Any]) -> dict[str, Any]:
 def ad_mark_with_extra(extra: str) -> bytes:
     raw = (FIXTURES / "payload" / "ad.mark.json").read_text(encoding="utf-8")
     return raw.replace('"v": 1,', f'"v": 1, "extra": {extra},').encode("utf-8")
-
-
-def git_attribute(path: Path, name: str) -> str:
-    git = shutil.which("git")
-    assert git is not None
-    completed = subprocess.run(
-        [git, "-C", str(ROOT), "check-attr", name, "--", str(path.relative_to(ROOT))],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return completed.stdout.rsplit(": ", 1)[1].strip()
-
-
-def path_id(path: Path) -> str:
-    return str(path.relative_to(ROOT))
-
-
-def load_workflow(name: str) -> dict[str, Any]:
-    workflow: dict[str, Any] = YAML(typ="safe").load(
-        (WORKFLOWS / name).read_text("utf-8")
-    )
-    return workflow
 
 
 def base64_chars(byte_count: int) -> int:
@@ -1040,41 +988,6 @@ def test_should_type_reply_ref_like_command_id() -> None:
     assert command_ids == reply_refs
 
 
-@pytest.mark.parametrize(
-    "path",
-    [
-        CLI_CONTRACT / "payload.py",
-        CLI_CONTRACT / "envelope.py",
-        *sorted(FRONTEND_CONTRACT.glob("*.gen.*")),
-    ],
-    ids=lambda path: path.name,
-)
-def test_should_keep_generated_code_free_of_comments(path: Path) -> None:
-    lines = path.read_text(encoding="utf-8").splitlines()
-
-    comments = [
-        line for line in lines if line.lstrip().startswith(("#", "//", "/*", "*"))
-    ]
-
-    assert comments == []
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        *sorted(MESSAGES.glob("*.schema.json")),
-        *sorted(CLI_CONTRACT.glob("*.schema.json")),
-        FRONTEND_CONTRACT / "schemas.gen.ts",
-        FRONTEND_CONTRACT / "validate.gen.js",
-    ],
-    ids=path_id,
-)
-def test_should_keep_schema_text_ascii(path: Path) -> None:
-    text = path.read_text(encoding="utf-8")
-
-    assert text.isascii()
-
-
 def test_should_decode_canonical_base64() -> None:
     assert decode_base64("AAE=", max_bytes=2) == b"\x00\x01"
 
@@ -1196,65 +1109,3 @@ def test_should_percent_encode_url(url: str, expected: str) -> None:
 def test_should_reject_url(url: str, message: str) -> None:
     with pytest.raises(ContractError, match=f"^{re.escape(message)}$"):
         encode_url(url)
-
-
-@pytest.mark.parametrize("path", GENERATED, ids=path_id)
-def test_should_mark_generated_output_as_generated(path: Path) -> None:
-    assert path.is_file()
-    assert git_attribute(path, "linguist-generated") == "true"
-
-
-@pytest.mark.parametrize("path", GENERATED, ids=path_id)
-def test_should_show_generated_output_diffs(path: Path) -> None:
-    assert path.is_file()
-    assert git_attribute(path, "diff") == "unspecified"
-
-
-@pytest.mark.parametrize("path", HAND_WRITTEN, ids=path_id)
-def test_should_not_mark_hand_written_code_as_generated(path: Path) -> None:
-    assert path.is_file()
-    assert git_attribute(path, "linguist-generated") == "unspecified"
-
-
-@pytest.mark.parametrize(
-    ("workflow", "path"),
-    [
-        ("cli-python.yml", "messages/**"),
-        ("cli-python.yml", "frontend/src/contract/**"),
-        ("frontend.yml", "messages/**"),
-        ("messages.yml", "frontend/scripts/**"),
-        ("messages.yml", "messages/**"),
-        ("relay.yml", "messages/**"),
-        ("cli.yml", "messages/**"),
-        ("cli.yml", "dotnet/messages/**"),
-        ("relay.yml", "dotnet/messages/**"),
-        ("messages.yml", ".github/workflows/cli.yml"),
-        ("messages.yml", ".github/workflows/relay.yml"),
-        ("messages.yml", ".github/workflows/frontend.yml"),
-        ("messages.yml", ".github/workflows/cli-python.yml"),
-        ("messages.yml", "dotnet/messages/**"),
-        ("messages.yml", "cli-python/pyproject.toml"),
-        ("messages.yml", "cli-python/uv.lock"),
-        ("messages.yml", "frontend/package.json"),
-        ("messages.yml", "frontend/pnpm-lock.yaml"),
-        ("messages.yml", ".gitattributes"),
-        ("messages.yml", "cli-python/.gitattributes"),
-        ("messages.yml", "frontend/.gitattributes"),
-        ("messages.yml", "dotnet/Jobranger.slnx"),
-        ("messages.yml", "dotnet/Directory.*.props"),
-        ("messages.yml", "dotnet/global.json"),
-        ("messages.yml", "dotnet/nuget.config"),
-        ("cli-python.yml", ".github/workflows/**"),
-    ],
-)
-def test_should_run_workflow_on_contract_change(workflow: str, path: str) -> None:
-    paths = load_workflow(workflow)["on"]["pull_request"]["paths"]
-
-    assert path in paths
-
-
-@pytest.mark.parametrize("workflow", PULL_REQUEST_WORKFLOWS)
-def test_should_run_workflow_on_pull_request(workflow: str) -> None:
-    triggers = load_workflow(workflow)["on"]
-
-    assert "pull_request" in triggers

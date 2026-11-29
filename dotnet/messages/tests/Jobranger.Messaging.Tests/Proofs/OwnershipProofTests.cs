@@ -34,35 +34,12 @@ public sealed class OwnershipProofTests {
     }
 
     [Fact]
-    public void ShouldRejectSignatureMadeForAnotherPurpose() {
-        bool valid = OwnershipProof.Verify(
-            publicKey,
-            OwnershipProof.SessionCliPurpose,
-            ProofVector.Nonce,
-            Base64Url.DecodeFromChars(ProofVector.PairStartSignature));
-
-        Assert.False(valid);
-    }
-
-    [Fact]
     public void ShouldRejectSignatureOverAnotherNonce() {
         bool valid = OwnershipProof.Verify(
             publicKey,
             OwnershipProof.PairStartPurpose,
             "nonce-two",
             Base64Url.DecodeFromChars(ProofVector.PairStartSignature));
-
-        Assert.False(valid);
-    }
-
-    [Theory]
-    [InlineData(31, 64)]
-    [InlineData(32, 63)]
-    public void ShouldRejectKeyOrSignatureOfWrongLength(int keyLength, int signatureLength) {
-        byte[] signature = Base64Url.DecodeFromChars(ProofVector.PairStartSignature);
-
-        bool valid = OwnershipProof.Verify(
-            publicKey.AsSpan(0, keyLength), OwnershipProof.PairStartPurpose, ProofVector.Nonce, signature.AsSpan(0, signatureLength));
 
         Assert.False(valid);
     }

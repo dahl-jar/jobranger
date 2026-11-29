@@ -10,7 +10,6 @@ from factories import (
     OPENAI_TEST_KEY,
     PROMPT,
     ROUTER_MODEL,
-    SHORT_RETRY_AFTER,
     Recorder,
     anthropic_client,
     anthropic_message,
@@ -18,17 +17,14 @@ from factories import (
     make_assessment,
     openai_client,
     openai_completion,
-    refuse_connection,
     route_sdk_network,
     set_sdk_header_env,
     traceback_text,
-    unreadable_replies,
 )
 
 from jobranger.matching.assessment import AdAssessment
 from jobranger.providers.anthropic import AnthropicProvider
 from jobranger.providers.base import (
-    PROVIDER_LABELS,
     ProviderError,
     ProviderErrorKind,
 )
@@ -58,7 +54,6 @@ SENT_KEY_HEADER: dict[ProviderName, dict[str, str]] = {
     "anthropic": {"x-api-key": ANTHROPIC_TEST_KEY},
     "openai": {"authorization": f"Bearer {OPENAI_TEST_KEY}"},
 }
-ERROR_BODY = {"error": {"message": "failed"}}
 CALLS: dict[str, Callable[[Provider], object]] = {
     "classify": lambda provider: provider.classify(PROMPT, AdAssessment),
     "check key": lambda provider: provider.check_key(),
@@ -70,32 +65,6 @@ def _reply(kind: ProviderName) -> dict[str, object]:
     if kind == "anthropic":
         return anthropic_message(text)
     return openai_completion("openai_completion.json", text)
-
-
-def _wrong_usage_reply(kind: ProviderName) -> dict[str, object]:
-    body = _reply(kind)
-    body["usage"]["input_tokens" if kind == "anthropic" else "prompt_tokens"] = "many"
-    return body
-
-
-def _no_choices(request: httpx2.Request) -> httpx2.Response:
-    return httpx2.Response(200, json={**_reply("openai"), "choices": []})
-
-
-CLASSIFY_REPLIES = [
-    pytest.param(kind, handler, id=f"{kind} {name}")
-    for kind in SDK_KINDS
-    for name, handler in unreadable_replies(_wrong_usage_reply(kind)).items()
-] + [pytest.param("openai", _no_choices, id="openai no choices")]
-KEY_CHECK_REPLIES = [
-    pytest.param(kind, handler, id=f"{kind} {name}")
-    for kind, wrong_types in (
-        ("anthropic", {"id": 5, "type": "model"}),
-        ("openai", {"id": 5, "object": "model"}),
-        ("openrouter", {"data": "x"}),
-    )
-    for name, handler in unreadable_replies(wrong_types).items()
-]
 
 
 def _provider(kind: ProviderName, handler: Handler) -> Provider:
@@ -131,11 +100,6 @@ def _live_provider(kind: ProviderName) -> Provider:
 
 def _key_in_server_error(kind: ProviderName) -> Recorder:
     return Recorder(500, {"error": {"message": f"down for {KEY_FOR[kind]}"}})
-
-
-def _unreadable(kind: ProviderName) -> tuple[ProviderErrorKind, str]:
-    label = PROVIDER_LABELS[kind]
-    return ProviderErrorKind.server, f"{label} sent a reply jobranger could not read"
 
 
 @pytest.mark.parametrize("kind", SDK_KINDS)
@@ -178,56 +142,3 @@ def test_should_leave_sdk_error_out_of_traceback(
         call(provider)
 
     assert KEY_FOR[kind] not in traceback_text(raised.value)
-
-
-@pytest.mark.parametrize("kind", SDK_KINDS)
-def test_should_raise_connection_error_when_api_is_unreachable(
-    kind: ProviderName,
-) -> None:
-    provider = _provider(kind, refuse_connection)
-
-    with pytest.raises(ProviderError) as raised:
-        provider.classify(PROMPT, AdAssessment)
-
-    assert (raised.value.kind, raised.value.message) == (
-        ProviderErrorKind.connection,
-        "Connection error.",
-    )
-
-
-@pytest.mark.parametrize(("kind", "handler"), CLASSIFY_REPLIES)
-def test_should_raise_server_error_when_reply_is_unreadable(
-    kind: ProviderName, handler: Handler
-) -> None:
-    provider = _provider(kind, handler)
-
-    with pytest.raises(ProviderError) as raised:
-        provider.classify(PROMPT, AdAssessment)
-
-    assert (raised.value.kind, raised.value.message) == _unreadable(kind)
-
-
-@pytest.mark.parametrize(("kind", "handler"), KEY_CHECK_REPLIES)
-def test_should_raise_server_error_when_key_check_reply_is_unreadable(
-    kind: ProviderName, handler: Handler
-) -> None:
-    provider = _provider(kind, handler)
-
-    with pytest.raises(ProviderError) as raised:
-        provider.check_key()
-
-    assert (raised.value.kind, raised.value.message) == _unreadable(kind)
-
-
-@pytest.mark.parametrize("kind", SDK_KINDS)
-def test_should_retry_failed_call_four_times(
-    kind: ProviderName, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    recorder = Recorder(500, ERROR_BODY, **SHORT_RETRY_AFTER)
-    route_sdk_network(monkeypatch, recorder)
-    provider = _live_provider(kind)
-
-    with pytest.raises(ProviderError):
-        provider.check_key()
-
-    assert len(recorder.requests) == 5

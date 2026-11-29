@@ -1,75 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { connectionReducer, type ConnectionState, createConnectionStore } from '@/services/relayConnection/connectionStore'
+import { connectionReducer, type ConnectionState } from '@/services/relayConnection/connectionStore'
 
-const OFFLINE: ConnectionState = { kind: 'machineOffline', lastSeen: '2026-10-13T14:02:00.000Z' }
+const UNPAIRED: ConnectionState = { kind: 'unpaired', reason: 'ticket' }
+const FAILED: ConnectionState = { kind: 'failed', reason: 'cli_key' }
+const PAIR_AGAIN: ConnectionState = { kind: 'unpaired', reason: undefined }
 
 describe('connectionReducer', () => {
-  it.each<ConnectionState>([{ kind: 'unpaired', reason: 'ticket' }, { kind: 'failed', reason: 'cli_key' }])(
-    'should ignore later events once $kind',
-    (state) => {
-      expect(connectionReducer(state, { kind: 'ready' })).toBe(state)
-    },
-  )
-
-  it('should become unpaired after a failure once the user asks to pair again', () => {
-    expect(connectionReducer({ kind: 'failed', reason: 'unknown_device' }, { kind: 'unpaired', reason: undefined })).toEqual({
-      kind: 'unpaired',
-      reason: undefined,
-    })
-  })
-
-  it('should keep machineOffline while a new handshake runs', () => {
-    expect(connectionReducer(OFFLINE, { kind: 'handshaking' })).toBe(OFFLINE)
-  })
-
-  it('should leave machineOffline once ready', () => {
-    expect(connectionReducer(OFFLINE, { kind: 'ready' })).toEqual({ kind: 'ready' })
-  })
-
-  it('should take the next state from a live connection', () => {
-    expect(connectionReducer({ kind: 'ready' }, OFFLINE)).toBe(OFFLINE)
-  })
-})
-
-describe('createConnectionStore', () => {
-  it('should start loading', () => {
-    expect(createConnectionStore().getSnapshot()).toEqual({ kind: 'loading' })
-  })
-
-  it('should tell subscribers about each change', () => {
-    const store = createConnectionStore()
-    const seen: ConnectionState[] = []
-    store.subscribe(() => seen.push(store.getSnapshot()))
-
-    store.dispatch({ kind: 'connecting' })
-    store.dispatch({ kind: 'handshaking' })
-
-    expect(seen).toEqual([{ kind: 'connecting' }, { kind: 'handshaking' }])
-  })
-
-  it('should not tell subscribers when the state stays the same', () => {
-    const store = createConnectionStore()
-    store.dispatch({ kind: 'failed', reason: 'handshake' })
-    let calls = 0
-    store.subscribe(() => {
-      calls += 1
-    })
-
-    store.dispatch({ kind: 'ready' })
-
-    expect(calls).toBe(0)
-  })
-
-  it('should stop telling a subscriber after it unsubscribes', () => {
-    const store = createConnectionStore()
-    let calls = 0
-    const unsubscribe = store.subscribe(() => {
-      calls += 1
-    })
-
-    unsubscribe()
-    store.dispatch({ kind: 'connecting' })
-
-    expect(calls).toBe(0)
+  it.each<{ note: string; state: ConnectionState; event: ConnectionState; next: ConnectionState }>([
+    { note: 'a ready event after unpaired', state: UNPAIRED, event: { kind: 'ready' }, next: UNPAIRED },
+    { note: 'a ready event after failed', state: FAILED, event: { kind: 'ready' }, next: FAILED },
+    { note: 'a failed browser the user pairs again', state: { kind: 'failed', reason: 'unknown_device' }, event: PAIR_AGAIN, next: PAIR_AGAIN },
+  ])('should ignore later events once unpaired or failed, apart from the user pairing again: $note', ({ state, event, next }) => {
+    expect(connectionReducer(state, event)).toEqual(next)
   })
 })

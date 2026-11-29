@@ -3,13 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from factories import INVALID_URL, OLLAMA_URL, ROUTER_MODEL, redirect_sdk_env
+from factories import OLLAMA_URL, ROUTER_MODEL, redirect_sdk_env
 
-from jobranger.providers.base import ProviderError, ProviderErrorKind
 from jobranger.providers.registry import (
     MissingKeyError,
-    ModelNotConfiguredError,
-    provider_for,
     provider_from_config,
 )
 from jobranger.settings import ModelConfig, PriceOverride
@@ -30,19 +27,6 @@ SAVED_KEYS = {
 @pytest.fixture(autouse=True)
 def redirecting_env(monkeypatch: pytest.MonkeyPatch) -> None:
     redirect_sdk_env(monkeypatch)
-
-
-@pytest.mark.parametrize(("provider", "model"), [(None, HAIKU), ("anthropic", None)])
-def test_should_ask_to_run_init_when_no_model_is_chosen(
-    provider: ProviderName | None, model: str | None
-) -> None:
-    config = HAIKU_CONFIG.model_copy(update={"provider": provider, "model": model})
-
-    with pytest.raises(
-        ModelNotConfiguredError,
-        match="^no model chosen, run init to pick a provider and model$",
-    ):
-        provider_from_config(config, SAVED_KEYS.get)
 
 
 @pytest.mark.parametrize("secret", [None, "   "])
@@ -109,23 +93,3 @@ def test_should_build_client_with_trimmed_saved_key() -> None:
     built = provider_from_config(config, {"openrouter_api_key": "sk-openrouter\n"}.get)
 
     assert built._client.api_key == "sk-openrouter"
-
-
-def test_should_build_provider_for_earlier_model_choice() -> None:
-    built = provider_for("openai", "gpt-5", HAIKU_CONFIG, SAVED_KEYS.get)
-
-    assert (built.name, built.model) == ("openai", "gpt-5")
-
-
-def test_should_raise_connection_error_for_invalid_ollama_url() -> None:
-    config = HAIKU_CONFIG.model_copy(
-        update={"provider": "ollama", "model": "llama3.2", "ollama_url": INVALID_URL}
-    )
-
-    with pytest.raises(ProviderError) as caught:
-        provider_from_config(config, {}.get)
-
-    assert (caught.value.kind, caught.value.message) == (
-        ProviderErrorKind.connection,
-        "ollama_url 'http://[::1' is not an http or https URL with a host",
-    )

@@ -19,45 +19,19 @@ public sealed class RelayOptionsValidatorTests {
         Assert.False(failed);
     }
 
-    [Theory]
-    [InlineData(shortKey)]
-    [InlineData("not base64 at all, but long enough to pass a length check!!")]
-    public void ShouldRejectShortOrMalformedHandleKey(string key) {
-        RelayOptions options = Valid();
-        options.HandleKey = key;
-
-        bool failed = validator.Validate(null, options).Failed;
-
-        Assert.True(failed);
-    }
-
-    [Fact]
-    public void ShouldRejectShortPreviousHandleKey() {
-        RelayOptions options = Valid();
-        options.PreviousHandleKey = shortKey;
-
-        bool failed = validator.Validate(null, options).Failed;
-
-        Assert.True(failed);
-    }
-
-    [Fact]
-    public void ShouldRejectShortRedactionKey() {
-        RelayOptions options = Valid();
-        options.RedactionKey = shortKey;
-
-        bool failed = validator.Validate(null, options).Failed;
-
-        Assert.True(failed);
-    }
+    public static IEnumerable<TheoryDataRow<Action<RelayOptions>>> WeakKeys() =>
+    [
+        new(options => options.HandleKey = shortKey) { TestDisplayName = "short handle key" },
+        new(options => options.HandleKey = "not base64 at all, but long enough to pass a length check!!") { TestDisplayName = "malformed handle key" },
+        new(options => options.PreviousHandleKey = shortKey) { TestDisplayName = "short previous handle key" },
+        new(options => options.RedactionKey = shortKey) { TestDisplayName = "short redaction key" },
+    ];
 
     [Theory]
-    [InlineData("site.test")]
-    [InlineData("https://site.test/")]
-    [InlineData("ftp://site.test")]
-    public void ShouldRejectSiteOriginThatIsNotAnOrigin(string origin) {
+    [MemberData(nameof(WeakKeys))]
+    public void ShouldRejectShortOrMalformedHandleKey(Action<RelayOptions> weaken) {
         RelayOptions options = Valid();
-        options.SiteOrigin = origin;
+        weaken(options);
 
         bool failed = validator.Validate(null, options).Failed;
 

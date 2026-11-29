@@ -4,9 +4,6 @@ using Jobranger.Cli.Features.Learning;
 namespace Jobranger.Cli.Tests.Features.Learning;
 
 internal static class DecisionFixtures {
-    public const string CurrentModel = "model-one";
-    public const string OldModel = "model-old";
-
     public static readonly DateTimeOffset DecidedAt = new(2026, 10, 9, 10, 0, 0, TimeSpan.Zero);
 
     public static readonly NewDecision Primary = new(

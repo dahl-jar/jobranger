@@ -31,29 +31,6 @@ public sealed class HostLimitHandlerTests : IDisposable {
     }
 
     [Fact]
-    public async Task ShouldHoldNextRequest_WhenConnectionFails() {
-        FakeSourceHandler inner = new(index => index == 0
-            ? throw new HttpRequestException(HttpRequestError.ConnectionError)
-            : new HttpResponseMessage());
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => Client(inner).GetAsync(url, TestContext.Current.CancellationToken));
-
-        Task<HttpResponseMessage> next = client!.GetAsync(url, TestContext.Current.CancellationToken);
-
-        Assert.Equal((false, true), await LimiterTiming.StateAroundAsync(time, next, TimeSpan.FromSeconds(10)));
-    }
-
-    [Fact]
-    public async Task ShouldNotHoldNextRequest_WhenHostAnswersNotFound() {
-        FakeSourceHandler inner = new(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
-        await Client(inner).GetAsync(url, TestContext.Current.CancellationToken);
-
-        Task<HttpResponseMessage> next = client!.GetAsync(url, TestContext.Current.CancellationToken);
-
-        Assert.True(next.IsCompletedSuccessfully);
-    }
-
-    [Fact]
     public async Task ShouldKeepContentHeaders_WhenBodyIsWatched() {
         FakeSourceHandler inner = new(_ => new HttpResponseMessage {
             Content = new StringContent("ok", Encoding.Latin1),

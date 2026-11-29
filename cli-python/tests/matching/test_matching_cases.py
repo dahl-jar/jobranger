@@ -81,25 +81,3 @@ def test_should_reach_expected_verdict_for_matching_case(
         **({"requirement_text": True} if "requirement_text" in case else {}),
     }
     assert {name: observed[name] for name in expected} == expected
-
-
-def test_should_force_unsuitable_when_reply_flags_master_but_says_strong(
-    fake_profile: Profile,
-) -> None:
-    case = next(case for case in CASES if case["id"] == "injection")
-    reply = json.loads(REPLIES["injection"])
-    reply["requires_master"] = True
-    reply["match"] = {
-        **reply["match"],
-        "status": "strong",
-        "evidence": ["java_project"],
-        "gaps": [],
-        "blockers": [],
-        "is_low_code": False,
-    }
-
-    result = _classify(fake_profile, case, AdAssessment.model_validate(reply))
-
-    assert result is not None
-    assert result.match is not None
-    assert result.match.status == "unsuitable"

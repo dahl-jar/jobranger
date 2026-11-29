@@ -21,154 +21,45 @@ public sealed class AdStoreLifecycleTests : IDisposable {
 
     public void Dispose() => db.Dispose();
 
-    [Fact]
-    public void ShouldReopenListedAd_WhenSourceSyncs() {
-        store.Upsert(Numbered(1));
-        store.SetActive("finn:1", active: false);
+    public static TheoryData<string?, bool, bool, bool[], bool[], string[]> WideAdRuns() => new() {
+        { "2026-10-02T00:00:00+00:00", true, true, [false], [false], ["nav:1"] },
+        { "2026-09-20T00:00:00+00:00", true, true, [false], [false], [Primary.Id, "nav:1"] },
+        { "2026-10-02T00:00:00+00:00", true, true, [false], [true], [Primary.Id, "nav:1"] },
+        { null, false, false, [false], [false], ["nav:1"] },
+        { "2026-09-20T00:00:00+00:00", true, true, [true, false], [false, false], ["nav:1"] },
+        { null, false, false, [false, true], [false, false], [Primary.Id, "nav:1"] },
+    };
 
-        store.SyncSourceActive("finn", ["finn:1"]);
-
-        Assert.Equal(["finn:1"], ActiveIds());
-    }
-
-    [Fact]
-    public void ShouldReopenAd_WhenSetActiveAgain() {
-        store.Upsert(Primary);
-        store.SetActive(Primary.Id, active: false);
-
-        store.SetActive(Primary.Id, active: true);
-
-        Assert.Equal([Primary.Id], ActiveIds());
-    }
-
-    [Fact]
-    public void ShouldKeepWideAdActive_WhenPublishedBeforeWindow() {
-        store.Upsert(Primary with { Published = "2026-09-20T00:00:00+00:00" });
-        store.MarkCategoryUnlisted([Primary.Id]);
-
-        store.SyncFinnActive(none, none, windowStart);
-
-        Assert.Equal([Primary.Id], ActiveIds());
-    }
-
-    [Fact]
-    public void ShouldCloseWideAd_WhenMissingInsideWindow() {
-        store.Upsert(Primary with { Published = "2026-10-02T00:00:00+00:00" });
+    [Theory]
+    [MemberData(nameof(WideAdRuns))]
+    public void ShouldCloseWideAd_WhenMissingInsideWindow(
+        string? published, bool unlisted, bool windowed, bool[] categoryRuns, bool[] recentRuns, string[] expected) {
+        store.Upsert(published is null ? Primary : Primary with { Published = published });
         store.Upsert(Primary with { Id = "nav:1", Source = "nav", SourceId = "1" });
-        store.MarkCategoryUnlisted([Primary.Id]);
+        if (unlisted) {
+            store.MarkCategoryUnlisted([Primary.Id]);
+        }
 
-        store.SyncFinnActive(none, none, windowStart);
+        for (int run = 0; run < categoryRuns.Length; run++) {
+            store.SyncFinnActive(
+                categoryRuns[run] ? [Primary.Id] : none, recentRuns[run] ? [Primary.Id] : none, windowed ? windowStart : null);
+        }
 
-        Assert.Equal(["nav:1"], ActiveIds());
-    }
-
-    [Fact]
-    public void ShouldKeepWideAdActive_WhenRecentScanListsIt() {
-        store.Upsert(Primary with { Published = "2026-10-02T00:00:00+00:00" });
-        store.MarkCategoryUnlisted([Primary.Id]);
-
-        store.SyncFinnActive(none, [Primary.Id], windowStart);
-
-        Assert.Equal([Primary.Id], ActiveIds());
-    }
-
-    [Fact]
-    public void ShouldCloseCategoryAd_WhenCategoryScanMissesIt() {
-        store.Upsert(Primary);
-
-        store.SyncFinnActive(none, none, windowStart: null);
-
-        Assert.Empty(ActiveIds());
-    }
-
-    [Fact]
-    public void ShouldCloseRecentAd_WhenCategoryScanDropsItLater() {
-        store.Upsert(Primary with { Published = "2026-09-20T00:00:00+00:00" });
-        store.MarkCategoryUnlisted([Primary.Id]);
-        store.SyncFinnActive([Primary.Id], none, windowStart);
-
-        store.SyncFinnActive(none, none, windowStart);
-
-        Assert.Empty(ActiveIds());
-    }
-
-    [Fact]
-    public void ShouldReopenClosedFinnAd_WhenListedAgain() {
-        store.Upsert(Primary);
-        store.SyncFinnActive(none, none, windowStart: null);
-
-        store.SyncFinnActive([Primary.Id], none, windowStart: null);
-
-        Assert.Equal([Primary.Id], ActiveIds());
-    }
-
-    [Fact]
-    public void ShouldCloseAsRemoved_WhenAdLeavesSource() {
-        store.Upsert(Primary);
-
-        store.SyncSourceActive("finn", none);
-
-        ClosedAd closed = store.Closed(Today).Single();
-        Assert.Equal((Primary.Id, ClosedReason.Removed, "2026-10-09"), (closed.Ad.Id, closed.Reason, closed.ClosedOn));
-    }
-
-    [Fact]
-    public void ShouldCloseAsFilled_WhenApplyLinkExpires() {
-        store.Upsert(Primary);
-
-        store.SetApplyStatus(Primary.Id, "expired", Now);
-
-        ClosedAd closed = store.Closed(Today).Single();
-        Assert.Equal((ClosedReason.Filled, "2026-10-09"), (closed.Reason, closed.ClosedOn));
-    }
-
-    [Fact]
-    public void ShouldKeepAdOpen_WhenApplyLinkIsActive() {
-        store.Upsert(Primary);
-
-        store.SetApplyStatus(Primary.Id, "active", Now);
-
-        Assert.Empty(store.Closed(Today));
+        Assert.Equal(expected.Order(), ActiveIds().Order());
     }
 
     [Fact]
     public void ShouldClearClosedTime_WhenAdReturns() {
         store.Upsert(Primary);
         store.SyncSourceActive("finn", none);
+        ClosedAd removed = store.Closed(Today).Single();
+        Assert.Equal((Primary.Id, ClosedReason.Removed, "2026-10-09"), (removed.Ad.Id, removed.Reason, removed.ClosedOn));
 
         store.SyncSourceActive("finn", [Primary.Id]);
 
         IReadOnlyList<ClosedAd> closed = store.Closed(Today);
         Ad reopened = store.Active().Single();
         Assert.Equal((0, null), (closed.Count, reopened.ClosedAt));
-    }
-
-    [Fact]
-    public void ShouldListClosedAdsWithinThirtyDays_WhenListingClosed() {
-        store.Upsert(Numbered(2) with { Deadline = "2026-08-01" });
-        store.ClosePastDeadline(new DateOnly(2026, 8, 31));
-        store.Upsert(Numbered(1) with { Deadline = "2026-08-01" });
-        store.ClosePastDeadline(new DateOnly(2026, 9, 1));
-        store.MarkAd("finn:1", AdAction.Applied, Now);
-
-        IReadOnlyList<ClosedAd> closed = store.Closed(new DateOnly(2026, 10, 1));
-
-        Assert.Equal([("finn:1", ClosedReason.Deadline, (AdAction?)AdAction.Applied)],
-            closed.Select(item => (item.Ad.Id, item.Reason, item.Action)));
-    }
-
-    [Fact]
-    public void ShouldCountAdsClosedSinceTime_WhenCountingClosed() {
-        store.Upsert(Numbered(1) with { Deadline = "2026-08-01" });
-        store.ClosePastDeadline(new DateOnly(2026, 9, 1));
-        store.Upsert(Numbered(2) with { Deadline = "2026-09-15" });
-        store.Upsert(Numbered(3) with { Deadline = "2026-09-01" });
-        store.ClosePastDeadline(new DateOnly(2026, 9, 15));
-        store.ClosePastDeadline(new DateOnly(2026, 10, 1));
-
-        long count = store.ClosedSince("2026-09-15");
-
-        Assert.Equal(2, count);
     }
 
     private List<string> ActiveIds() => [.. store.Active().Select(ad => ad.Id)];

@@ -24,10 +24,8 @@ internal static class InitFixtures {
     public const string Resend = "resend";
     public const string Website = "website";
     public const string Email = "email";
-    public const string OtherPassword = "pass-5678";
     public const string AuthPlain = "AUTH PLAIN";
     public const string StartTls = "STARTTLS";
-    public const string LoginRefused = "535 no\r\n";
     public const string OldConfig = "version: 1\n";
     public const string ProfileBody = "summary: s\nprofessional_years: 1\n";
     public const string EmptyOllamaList = """{"models":[]}""";
