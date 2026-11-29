@@ -27,11 +27,6 @@ export function installMatchMedia(): void {
   })
 }
 
-export function setPrefersLight(value: boolean): void {
-  prefersLight = value
-  lists.forEach((list) => list.dispatchEvent(new Event('change')))
-}
-
 export function resetMatchMedia(): void {
   prefersLight = false
   lists.clear()

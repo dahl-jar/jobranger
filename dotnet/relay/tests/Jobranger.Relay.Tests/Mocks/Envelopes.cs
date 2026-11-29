@@ -7,7 +7,6 @@ namespace Jobranger.Relay.Tests.Mocks;
 
 internal static class Envelopes {
     private const int sidBytes = 16;
-    private const int unsupportedVersion = 2;
 
     private static readonly string folder = Path.Combine(AppContext.BaseDirectory, "messages", "fixtures", "envelope");
 
@@ -16,12 +15,6 @@ internal static class Envelopes {
     public static JsonObject Data(ChannelId channel, string sid) => Load("data.json", channel, sid);
 
     public static JsonObject Hello(ChannelId channel, string sid) => Load("hello.json", channel, sid);
-
-    public static JsonObject WithUnsupportedVersion(ChannelId channel) {
-        JsonObject envelope = Data(channel, NewSid());
-        envelope["v"] = unsupportedVersion;
-        return envelope;
-    }
 
     public static string Compact(string json) => JsonNode.Parse(json)!.ToJsonString();
 

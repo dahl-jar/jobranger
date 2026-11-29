@@ -71,8 +71,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
     public void Data(string sid, long seq, string ciphertext) =>
         toCli.Writer.TryWrite(new RelayEvent.Received(EnvelopeFixtures.Data(Channel, sid, seq, ciphertext)));
 
-    public void Disconnect() => toCli.Writer.TryWrite(new RelayEvent.Disconnected());
-
     public void Replace() => toCli.Writer.TryWrite(new RelayEvent.Replaced());
 
     public static string Step(Envelope envelope) {

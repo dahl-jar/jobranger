@@ -42,11 +42,6 @@ internal sealed class FakeSmtpSession(Stream network, FakeSmtpServer server, Can
         server.Messages.Add(Encoding.Latin1.GetBytes(data.ToString()));
     }
 
-    public async Task StallAsync() {
-        server.MarkWaiting();
-        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-    }
-
     public void Dispose() {
         reader.Dispose();
         stream.Dispose();

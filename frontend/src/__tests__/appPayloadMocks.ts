@@ -18,7 +18,7 @@ import type {
 import type { SendProgress } from '@/services/relaySession/sessionRunner'
 
 export const SAVED = payloadFixtures.saved as Saved
-export const REFUSED = payloadFixtures.error as ErrorMessage
+const REFUSED = payloadFixtures.error as ErrorMessage
 
 export const SNAPSHOTS: SnapshotData = {
   status: payloadFixtures['status.idle'] as Status,

@@ -20,7 +20,6 @@ internal static class CommandFixtures {
     private const string logFileName = "2026-10-09.jsonl";
     private const string failureField = "failure";
     private const string schemaTooNew = "99";
-    private const int corruptBytes = 4096;
 
     public static Hashtable Environment(TempDir temp, string language) => new() {
         ["HOME"] = temp.Path,
@@ -52,11 +51,6 @@ internal static class CommandFixtures {
 
     [UnsupportedOSPlatform("windows")]
     public static void MarkSchemaTooNew(string dbPath) => SetSchema(dbPath, schemaTooNew);
-
-    public static void CorruptDatabase(Paths paths) {
-        Directory.CreateDirectory(paths.DataDir());
-        File.WriteAllBytes(paths.DbPath(), Encoding.ASCII.GetBytes(new string('x', corruptBytes)));
-    }
 
     public static string WithPath(string line, string path) => string.Format(line, path);
 

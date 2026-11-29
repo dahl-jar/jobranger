@@ -8,8 +8,6 @@ internal sealed class FakeApiHandler(Func<HttpRequestMessage, CancellationToken,
     : HttpMessageHandler {
     private const string jsonType = "application/json";
 
-    private readonly SemaphoreSlim arrivals = new(0);
-
     public List<SentRequest> Requests { get; } = [];
 
     public static FakeApiHandler Json(int status, string body, params (string Name, string Value)[] headers) =>
@@ -29,12 +27,6 @@ internal sealed class FakeApiHandler(Func<HttpRequestMessage, CancellationToken,
     public static FakeApiHandler Refusing() =>
         new((request, cancellationToken) => throw new HttpRequestException("connection refused"));
 
-    public static FakeApiHandler Hanging() =>
-        new(async (request, cancellationToken) => {
-            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
-            throw new InvalidOperationException("hanging handler answered");
-        });
-
     public static HttpResponseMessage Response(int status, string body, params (string Name, string Value)[] headers) {
         HttpResponseMessage response = new((HttpStatusCode)status) {
             Content = new StringContent(body, Encoding.UTF8, jsonType),
@@ -46,8 +38,6 @@ internal sealed class FakeApiHandler(Func<HttpRequestMessage, CancellationToken,
     }
 
     public SentRequest Last => Requests[^1];
-
-    public Task<bool> ArrivedAsync(TimeSpan wait) => arrivals.WaitAsync(wait, TestContext.Current.CancellationToken);
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken) {
@@ -62,15 +52,7 @@ internal sealed class FakeApiHandler(Func<HttpRequestMessage, CancellationToken,
         lock (Requests) {
             Requests.Add(new SentRequest(request.RequestUri!, headers, body));
         }
-        arrivals.Release();
         return await reply(request, cancellationToken).ConfigureAwait(false);
-    }
-
-    protected override void Dispose(bool disposing) {
-        if (disposing) {
-            arrivals.Dispose();
-        }
-        base.Dispose(disposing);
     }
 
     private static void Copy(HttpHeaders source, Dictionary<string, string> target) {
