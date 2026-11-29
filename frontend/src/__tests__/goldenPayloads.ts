@@ -40,13 +40,6 @@ function withRealisticIds(snapshot: AdsSnapshot): AdsSnapshot {
 }
 
 export const ADS_SNAPSHOT = withRealisticIds(loadAdsSnapshot())
-export const TRUNCATED_SNAPSHOT: AdsSnapshot = {
-  ...ADS_SNAPSHOT,
-  active_total: 120,
-  hidden_total: 41,
-  hidden_counts: { senior: 12, years: 9, masters: 3, role: 8, place: 4, other: 5 },
-  closed_total: 9,
-}
 export const CONFIG_SNAPSHOT = loadConfigSnapshot()
 
 function at<T>(items: readonly T[], index: number): T {
@@ -60,5 +53,3 @@ function at<T>(items: readonly T[], index: number): T {
 export const DATED_AD = at(ADS_SNAPSHOT.active, 0)
 export const APPLIED_AD = at(ADS_SNAPSHOT.active, 1)
 export const YEARS_HIDDEN_AD = at(ADS_SNAPSHOT.hidden, 0)
-export const OTHER_HIDDEN_AD = at(ADS_SNAPSHOT.hidden, 1)
-export const CLOSED_AD = at(ADS_SNAPSHOT.closed, 0)

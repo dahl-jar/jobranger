@@ -14,10 +14,8 @@ namespace Jobranger.Cli.Tests.Mocks;
 internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
     public const string Code = "BCDF-GHJK";
     public const string PairHandle = "pair-handle";
-    public const string CliHandle = "cli-handle";
     public const string NonceRoute = "/pair/nonce";
     public const string StartRoute = "/pair/start";
-    public const string SessionRoute = "/session/cli";
 
     private const string problemType = "application/problem+json";
 
@@ -34,8 +32,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
 
     public List<string> Routes { get; } = [];
 
-    public List<JsonObject> Bodies { get; } = [];
-
     public List<string> Handles { get; } = [];
 
     public Dictionary<string, HttpResponseMessage> Failures { get; } = [];
@@ -47,8 +43,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
     public TimeSpan CodeLifetime { get; set; } = TimeSpan.FromMinutes(10);
 
     public string Channel { get; private set; } = "";
-
-    public string? AnswerCode { get; set; }
 
     public HttpClient Client() => new(this);
 
@@ -77,10 +71,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
     public void Data(string sid, long seq, string ciphertext) =>
         toCli.Writer.TryWrite(new RelayEvent.Received(EnvelopeFixtures.Data(Channel, sid, seq, ciphertext)));
 
-    public void CloseSessions(params string[] sids) => toCli.Writer.TryWrite(new RelayEvent.SessionsClosed(sids));
-
-    public void Disconnect() => toCli.Writer.TryWrite(new RelayEvent.Disconnected());
-
     public void Replace() => toCli.Writer.TryWrite(new RelayEvent.Replaced());
 
     public static string Step(Envelope envelope) {
@@ -93,7 +83,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
         string route = request.RequestUri!.AbsolutePath;
         Routes.Add(route);
         JsonObject body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
-        Bodies.Add(body);
         if (Failures.TryGetValue(route, out HttpResponseMessage? failure)) {
             return failure;
         }
@@ -103,15 +92,10 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
                 ["expiresAt"] = Later(CodeLifetime),
             }),
             StartRoute => Proven(body, OwnershipProof.PairStartPurpose) ?? Json(new JsonObject {
-                ["code"] = AnswerCode ?? Code,
+                ["code"] = Code,
                 ["expiresAt"] = Later(CodeLifetime),
                 ["channel"] = Channel,
                 ["handle"] = PairHandle,
-                ["handleExpiresAt"] = Later(CodeLifetime),
-            }),
-            SessionRoute => Proven(body, OwnershipProof.SessionCliPurpose) ?? Json(new JsonObject {
-                ["channel"] = Channel,
-                ["handle"] = CliHandle,
                 ["handleExpiresAt"] = Later(CodeLifetime),
             }),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),

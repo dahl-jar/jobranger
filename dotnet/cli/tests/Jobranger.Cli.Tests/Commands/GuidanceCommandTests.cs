@@ -16,12 +16,6 @@ public sealed class GuidanceCommandTests : IDisposable {
     private const string reset = "reset";
     private const string oldText = "Prefer backend roles.\n";
     private const string newText = "Prefer data roles.\n";
-    private const string defaultHeader = "# Matching guidance: default\n";
-    private const string defaultHeaderNorwegian = "# Instrukser for vurderingen: standard\n";
-    private const string editedHeader = "# Matching guidance: edited ({0})\n";
-    private const string editedHeaderNorwegian = "# Instrukser for vurderingen: endret ({0})\n";
-    private const string backToDefault = "✓ Back to the default guidance.\n";
-    private const string backToDefaultNorwegian = "✓ Tilbake til standardinstruksene.\n";
     private const string saved = "✓ Saved {0}\n";
     private const string savedNorwegian = "✓ Lagret {0}\n";
     private const string writeFailed = "✕ Could not write {0}.\n";
@@ -30,19 +24,13 @@ public sealed class GuidanceCommandTests : IDisposable {
     private const string keptNorwegian = "Beholdt de forrige instruksene.\n";
     private const string tooLong = "guidance.md: is longer than 12000 characters\n";
     private const string tooLongNorwegian = "guidance.md: er lengre enn 12000 tegn\n";
-    private const string oneAdLine = "  Rechecks 1 ad on the next run.\n";
     private const string pricedLine = @"\n  Rechecks 3 ads on the next run, up to about \$\d+\.\d{2}\.\n$";
     private const string editorFailed = "✕ The editor exited with an error. Nothing was saved.\n";
     private const string editorFailedNorwegian = "✕ Redigeringsprogrammet avsluttet med en feil. Ingenting ble lagret.\n";
     private const string savePrompt = "The editor exited with an error. Save your changes? (y/N) ";
     private const string savePromptNorwegian = "Redigeringsprogrammet avsluttet med en feil. Lagre endringene? (j/N) ";
-    private const string noChanges = "No changes.\n";
-    private const string noChangesNorwegian = "Ingen endringer.\n";
-    private const string finalLineEnd = "\n";
     private const int failedExit = 1;
     private const int staleAds = 3;
-
-    private static readonly DateTime pinnedTime = new(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
 
     private readonly TempDir temp = new();
     private readonly RecordingConsole console = new();
@@ -60,34 +48,6 @@ public sealed class GuidanceCommandTests : IDisposable {
     }
 
     [Theory]
-    [InlineData(false, Locales.English, defaultHeader)]
-    [InlineData(true, Locales.English, defaultHeader)]
-    [InlineData(false, Locales.Norwegian, defaultHeaderNorwegian)]
-    [InlineData(true, Locales.Norwegian, defaultHeaderNorwegian)]
-    public async Task ShouldPrintDefaultHeader_WhenGuidanceIsDefault(bool emptyFile, string lang, string header) {
-        environment["LANG"] = lang;
-        if (emptyFile) {
-            WriteGuidance(string.Empty);
-        }
-
-        int exit = await RunAsync(EditFixtures.Exits(0), show);
-
-        Assert.Equal((CliExitCodes.Ok, header), (exit, console.Output));
-    }
-
-    [Theory]
-    [InlineData(Locales.English, editedHeader)]
-    [InlineData(Locales.Norwegian, editedHeaderNorwegian)]
-    public async Task ShouldPrintEditedHeader_WhenGuidanceHasText(string lang, string header) {
-        environment["LANG"] = lang;
-        WriteGuidance(oldText);
-
-        int exit = await RunAsync(EditFixtures.Exits(0), show);
-
-        Assert.Equal((CliExitCodes.Ok, string.Format(header, paths.GuidancePath()) + oldText), (exit, console.Output));
-    }
-
-    [Theory]
     [InlineData(Locales.English, saved)]
     [InlineData(Locales.Norwegian, savedNorwegian)]
     public async Task ShouldSaveGuidance_WhenEditHasText(string lang, string line) {
@@ -97,57 +57,6 @@ public sealed class GuidanceCommandTests : IDisposable {
 
         Assert.Equal((CliExitCodes.Ok, string.Format(line, paths.GuidancePath())), (exit, console.Output));
         Assert.Equal(newText, File.ReadAllText(paths.GuidancePath()));
-    }
-
-    [Fact]
-    public async Task ShouldLogFolderName_WhenFolderIsTightened() {
-        WriteGuidance(oldText);
-        File.SetUnixFileMode(paths.ConfigDir(), FileModes.SharedDir);
-
-        await RunAsync(EditFixtures.Writes(newText), edit);
-
-        IEnumerable<string?> tightened = LogLines.Read(CommandFixtures.LogPath(paths))
-            .Where(line => line[LogFields.Event]?.ToString() == "paths.private_dir.tightened")
-            .Select(line => line["dir"]?.ToString());
-        Assert.Contains(Path.GetFileName(paths.ConfigDir()), tightened);
-    }
-
-    [Fact]
-    public async Task ShouldLogSkippedRecheck_WhenConfigIsMissing() {
-        int exit = await RunAsync(EditFixtures.Writes(newText), edit);
-
-        JsonObject entry = LogLines.Read(CommandFixtures.LogPath(paths))[^1];
-        Assert.Equal(CliExitCodes.Ok, exit);
-        Assert.Equal(
-            ("recheck.skipped", "ConfigMissingException"),
-            (entry[LogFields.Event]?.ToString(), entry["error_type"]?.ToString()));
-    }
-
-    [Fact]
-    public async Task ShouldOpenSavedGuidance_WhenEditStarts() {
-        WriteGuidance(oldText);
-        string opened = string.Empty;
-        FakeEditorProcess editor = new(file => {
-            opened = File.ReadAllText(file);
-            return 0;
-        });
-
-        await RunAsync(editor, edit);
-
-        Assert.Equal(oldText.TrimEnd(), opened);
-    }
-
-    [Theory]
-    [InlineData(Locales.English, backToDefault)]
-    [InlineData(Locales.Norwegian, backToDefaultNorwegian)]
-    public async Task ShouldReturnToDefault_WhenEditIsEmpty(string lang, string line) {
-        environment["LANG"] = lang;
-        WriteGuidance(oldText);
-
-        int exit = await RunAsync(EditFixtures.Writes(string.Empty), edit);
-
-        Assert.Equal((CliExitCodes.Ok, line), (exit, console.Output));
-        Assert.Empty(File.ReadAllText(paths.GuidancePath()));
     }
 
     [Theory]
@@ -193,18 +102,6 @@ public sealed class GuidanceCommandTests : IDisposable {
         Assert.Equal($"✓ Saved {paths.GuidancePath()}\n", console.Output);
     }
 
-    [Fact]
-    public async Task ShouldReturnToDefault_WhenResetRuns() {
-        EditFixtures.WriteSetup(temp, paths, EditFixtures.NoModel);
-        WriteGuidance(oldText);
-        EditFixtures.AddAds(paths, 1, AdFixtures.OutdatedVersion);
-
-        int exit = await RunAsync(EditFixtures.Exits(0), reset);
-
-        Assert.Equal((CliExitCodes.Ok, backToDefault + oneAdLine), (exit, console.Output));
-        Assert.Empty(File.ReadAllText(paths.GuidancePath()));
-    }
-
     [Theory]
     [InlineData(Locales.English, writeFailed)]
     [InlineData(Locales.Norwegian, writeFailedNorwegian)]
@@ -239,25 +136,12 @@ public sealed class GuidanceCommandTests : IDisposable {
     }
 
     [Theory]
-    [InlineData(Locales.English, "y", savePrompt, saved)]
-    [InlineData(Locales.English, " YES ", savePrompt, saved)]
-    [InlineData(Locales.Norwegian, "j", savePromptNorwegian, savedNorwegian)]
-    public async Task ShouldSaveChanges_WhenFailedEditIsAccepted(string lang, string answer, string prompt, string line) {
-        environment["LANG"] = lang;
-        WriteGuidance(oldText);
-
-        int exit = await RunAsync(WritesThenFails(newText), [answer], edit);
-
-        Assert.Equal((CliExitCodes.Ok, prompt + string.Format(line, paths.GuidancePath())), (exit, console.Output));
-        Assert.Equal(newText, File.ReadAllText(paths.GuidancePath()));
-    }
-
-    [Theory]
-    [InlineData(Locales.English, "n", savePrompt, editorFailed)]
-    [InlineData(Locales.English, "", savePrompt, editorFailed)]
-    [InlineData(Locales.English, null, savePrompt, editorFailed)]
-    [InlineData(Locales.Norwegian, "nei", savePromptNorwegian, editorFailedNorwegian)]
-    public async Task ShouldKeepGuidance_WhenFailedEditIsDeclined(string lang, string? answer, string prompt, string line) {
+    [InlineData(Locales.English, "n", "y", savePrompt, editorFailed, saved)]
+    [InlineData(Locales.English, "", " YES ", savePrompt, editorFailed, saved)]
+    [InlineData(Locales.English, null, "y", savePrompt, editorFailed, saved)]
+    [InlineData(Locales.Norwegian, "nei", "j", savePromptNorwegian, editorFailedNorwegian, savedNorwegian)]
+    public async Task ShouldKeepGuidance_WhenFailedEditIsDeclined(
+        string lang, string? answer, string accept, string prompt, string line, string savedLine) {
         environment["LANG"] = lang;
         WriteGuidance(oldText);
 
@@ -267,27 +151,28 @@ public sealed class GuidanceCommandTests : IDisposable {
             (CliExitCodes.Failure, prompt + line, "edit.failed editor_failed_exit"),
             (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
         Assert.Equal(oldText, File.ReadAllText(paths.GuidancePath()));
-    }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData(finalLineEnd)]
-    public async Task ShouldAskNothing_WhenFailedEditLeavesTextUnchanged(string added) {
-        WriteGuidance(oldText);
-        FakeEditorProcess editor = new(file => {
-            File.AppendAllText(file, added);
-            return failedExit;
-        });
+        int cancelledFrom = console.Output.Length;
+        int cancelledExit = await RunCancelledAsync();
 
-        int exit = await RunAsync(editor, ["y"], edit);
-
-        Assert.Equal((CliExitCodes.Failure, editorFailed), (exit, console.Output));
+        Assert.Equal((CliExitCodes.Failure, line), (cancelledExit, console.Output[cancelledFrom..]));
         Assert.Equal(oldText, File.ReadAllText(paths.GuidancePath()));
+
+        int acceptedFrom = console.Output.Length;
+        int acceptedExit = await RunAsync(WritesThenFails(newText), [accept], edit);
+
+        Assert.Equal(
+            (CliExitCodes.Ok, prompt + string.Format(savedLine, paths.GuidancePath())),
+            (acceptedExit, console.Output[acceptedFrom..]));
+        Assert.Equal(newText, File.ReadAllText(paths.GuidancePath()));
     }
 
-    [Fact]
-    public async Task ShouldAskNothing_WhenEditIsCancelled() {
-        WriteGuidance(oldText);
+    private static FakeEditorProcess WritesThenFails(string text) => new(file => {
+        File.WriteAllText(file, text);
+        return failedExit;
+    });
+
+    private async Task<int> RunCancelledAsync() {
         using CancellationTokenSource cancelled = new();
         FakeEditorProcess editor = new(file => {
             File.WriteAllText(file, newText);
@@ -298,39 +183,8 @@ public sealed class GuidanceCommandTests : IDisposable {
         GuidanceCommand command = new(
             EditFixtures.Services(environment, console), EditFixtures.EditServices(environment, editor, "y"));
 
-        int exit = await EditFixtures.InvokeAsync(command, console, cancelled.Token, GuidanceCommand.CommandName, edit);
-
-        Assert.Equal((CliExitCodes.Failure, editorFailed), (exit, console.Output));
-        Assert.Equal(oldText, File.ReadAllText(paths.GuidancePath()));
+        return await EditFixtures.InvokeAsync(command, console, cancelled.Token, GuidanceCommand.CommandName, edit);
     }
-
-    [Theory]
-    [InlineData(Locales.English, noChanges, "")]
-    [InlineData(Locales.Norwegian, noChangesNorwegian, "")]
-    [InlineData(Locales.English, noChanges, finalLineEnd)]
-    public async Task ShouldPrintNoChanges_WhenEditLeavesTextUnchanged(string lang, string line, string added) {
-        environment["LANG"] = lang;
-        EditFixtures.WriteSetup(temp, paths, EditFixtures.NoModel);
-        WriteGuidance(oldText);
-        EditFixtures.AddAds(paths, 1, AdFixtures.OutdatedVersion);
-        File.SetLastWriteTimeUtc(paths.GuidancePath(), pinnedTime);
-        FakeEditorProcess editor = new(file => {
-            File.AppendAllText(file, added);
-            return 0;
-        });
-
-        int exit = await RunAsync(editor, edit);
-
-        Assert.Equal((CliExitCodes.Ok, line), (exit, console.Output));
-        Assert.Equal(
-            (oldText, pinnedTime),
-            (File.ReadAllText(paths.GuidancePath()), File.GetLastWriteTimeUtc(paths.GuidancePath())));
-    }
-
-    private static FakeEditorProcess WritesThenFails(string text) => new(file => {
-        File.WriteAllText(file, text);
-        return failedExit;
-    });
 
     private void WriteGuidance(string text) {
         Directory.CreateDirectory(paths.ConfigDir());

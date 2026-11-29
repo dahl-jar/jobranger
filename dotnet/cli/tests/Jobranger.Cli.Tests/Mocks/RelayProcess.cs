@@ -70,11 +70,6 @@ internal sealed class RelayProcess : IAsyncDisposable {
         process = null;
     }
 
-    public async Task RestartAsync() {
-        await StopAsync();
-        await StartAsync();
-    }
-
     public ValueTask DisposeAsync() => new(StopAsync());
 
     private async Task WaitHealthyAsync(Process started) {

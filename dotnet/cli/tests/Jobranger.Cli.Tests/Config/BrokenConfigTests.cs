@@ -41,6 +41,14 @@ public sealed class BrokenConfigTests {
     [InlineData("35-directive-late.yaml", "35-directive-late.yaml", nameof(ConfigProblem.NotYaml))]
     [InlineData("36-sender-two.yaml", "notify.email.sender", nameof(ConfigProblem.NotSender))]
     [InlineData("37-nul-byte.yaml", "37-nul-byte.yaml", nameof(ConfigProblem.NotYaml))]
+    [InlineData("38-level-choice.yaml", "targets.limits.levels.0", nameof(ConfigProblem.NotChoice))]
+    [InlineData("39-number-nan.yaml", "model.monthly_limit_usd", nameof(ConfigProblem.NotNumber))]
+    [InlineData("40-places-text.yaml", "targets.places", nameof(ConfigProblem.NotList))]
+    [InlineData("41-schedule-text.yaml", "schedule", nameof(ConfigProblem.NotSection))]
+    [InlineData("42-profile-no-path.yaml", "profile.path", nameof(ConfigProblem.Required))]
+    [InlineData("43-profile-path-empty.yaml", "profile.path", nameof(ConfigProblem.Required))]
+    [InlineData("44-price-no-input.yaml", "model.price.input_per_mtok", nameof(ConfigProblem.Required))]
+    [InlineData("45-places-nested.yaml", "targets.places.0", nameof(ConfigProblem.NotText))]
     public void ShouldReportLocation_WhenConfigFileIsBroken(string file, string location, string problem) {
         string path = ConfigFixtures.ConfigTestData(broken, file);
 
@@ -78,6 +86,7 @@ public sealed class BrokenConfigTests {
     [InlineData("32-feed-kind.yaml")]
     [InlineData("35-directive-late.yaml")]
     [InlineData("36-sender-two.yaml")]
+    [InlineData("46-ollama-bracket.yaml")]
     public void ShouldLeaveValueOutOfError_WhenConfigFileIsBroken(string file) {
         string path = ConfigFixtures.ConfigTestData(broken, file);
 

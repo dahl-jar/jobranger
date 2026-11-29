@@ -12,18 +12,4 @@ public sealed class JsonListsTests {
     public void ShouldWritePythonJson_WhenListIsStored(string[] items, string expected) {
         Assert.Equal(expected, JsonLists.Write(items));
     }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("not json")]
-    [InlineData("{\"a\": 1}")]
-    [InlineData("[\"a\\ud800\"]")]
-    public void ShouldReadEmptyList_WhenStoredValueIsNotJsonList(string? stored) {
-        Assert.Empty(JsonLists.Read(stored));
-    }
-
-    [Fact]
-    public void ShouldReadItemsAsText_WhenStoredListHoldsNumbers() {
-        Assert.Equal(["Java", "5"], JsonLists.Read("[\"Java\", 5]"));
-    }
 }

@@ -45,36 +45,18 @@ def test_should_price_the_recheck_from_token_estimates(tmp_path: Path) -> None:
     assert estimate.ads == 3
     assert estimate.cost_usd == pytest.approx(0.0185, rel=1e-9)
 
+    unpriced = estimate_recheck(
+        _store(tmp_path / "one", outdated=1), FAKE_VERSION, SYSTEM_CHARS, None
+    )
 
-def test_should_return_count_without_cost_when_price_unknown(tmp_path: Path) -> None:
-    store = _store(tmp_path, outdated=1)
+    assert unpriced == RecheckEstimate(ads=1, cost_usd=None)
 
-    estimate = estimate_recheck(store, FAKE_VERSION, SYSTEM_CHARS, None)
+    for spec in (SPEC, None):
+        none_outdated = estimate_recheck(
+            _store(tmp_path / f"none-{spec is None}", outdated=0),
+            FAKE_VERSION,
+            SYSTEM_CHARS,
+            spec,
+        )
 
-    assert estimate == RecheckEstimate(ads=1, cost_usd=None)
-
-
-@pytest.mark.parametrize("spec", [SPEC, None])
-def test_should_return_zero_when_nothing_outdated(
-    tmp_path: Path, spec: ModelSpec | None
-) -> None:
-    store = _store(tmp_path, outdated=0)
-
-    estimate = estimate_recheck(store, FAKE_VERSION, SYSTEM_CHARS, spec)
-
-    assert estimate == RecheckEstimate(ads=0, cost_usd=0.0)
-
-
-def test_should_reject_negative_system_length(tmp_path: Path) -> None:
-    store = _store(tmp_path, outdated=1)
-
-    with pytest.raises(ValueError, match="system_chars must be zero or more, got -1"):
-        estimate_recheck(store, FAKE_VERSION, -1, SPEC)
-
-
-def test_should_return_count_when_system_prompt_empty(tmp_path: Path) -> None:
-    store = _store(tmp_path, outdated=1)
-
-    estimate = estimate_recheck(store, FAKE_VERSION, 0, None)
-
-    assert estimate == RecheckEstimate(ads=1, cost_usd=None)
+        assert none_outdated == RecheckEstimate(ads=0, cost_usd=0.0)

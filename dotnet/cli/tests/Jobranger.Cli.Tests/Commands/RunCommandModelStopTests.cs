@@ -35,42 +35,34 @@ public sealed class RunCommandModelStopTests : IDisposable {
         temp.Dispose();
     }
 
-    [Theory]
-    [InlineData(Locales.English, true, RunCommandFixtures.CountsEnglish, keyRefusedEnglish, RunCommandFixtures.SavedEnglish)]
-    [InlineData(Locales.English, false, RunCommandFixtures.CountsEnglish, providerDownEnglish, RunCommandFixtures.SavedEnglish)]
-    [InlineData(Locales.Norwegian, true, RunCommandFixtures.CountsNorwegian, keyRefusedNorwegian, RunCommandFixtures.SavedNorwegian)]
-    [InlineData(Locales.Norwegian, false, RunCommandFixtures.CountsNorwegian, providerDownNorwegian, RunCommandFixtures.SavedNorwegian)]
-    public async Task ShouldPrintStopNote_WhenModelStops(string lang, bool keyRefused, string counts, string note, string saved) {
-        environment["LANG"] = lang;
+    public enum StopCause {
+        KeyRefused,
+        ProviderDown,
+        NoModel,
+        LimitReached,
+    }
 
-        int exit = await InvokeAsync(keyRefused ? ApiErrorKind.Auth : ApiErrorKind.NotFound);
+    [Theory]
+    [InlineData(Locales.English, StopCause.KeyRefused, RunCommandFixtures.CountsEnglish, keyRefusedEnglish, RunCommandFixtures.SavedEnglish)]
+    [InlineData(Locales.English, StopCause.ProviderDown, RunCommandFixtures.CountsEnglish, providerDownEnglish, RunCommandFixtures.SavedEnglish)]
+    [InlineData(Locales.Norwegian, StopCause.KeyRefused, RunCommandFixtures.CountsNorwegian, keyRefusedNorwegian, RunCommandFixtures.SavedNorwegian)]
+    [InlineData(Locales.Norwegian, StopCause.ProviderDown, RunCommandFixtures.CountsNorwegian, providerDownNorwegian, RunCommandFixtures.SavedNorwegian)]
+    [InlineData(Locales.English, StopCause.NoModel, RunCommandFixtures.CountsEnglish, RunCommandFixtures.SkipLine, RunCommandFixtures.SavedEnglish)]
+    [InlineData(Locales.English, StopCause.LimitReached, RunCommandFixtures.CountsEnglish, pausedEnglish, RunCommandFixtures.SavedEnglish)]
+    public async Task ShouldPrintStopNote_WhenModelStops(string lang, StopCause stop, string counts, string note, string saved) {
+        environment["LANG"] = lang;
+        AppConfig config = RunCommandFixtures.Config();
+        if (stop == StopCause.NoModel) {
+            RunCommandFixtures.Save(environment, RunCommandFixtures.Config(model: new ModelConfig()));
+        } else if (stop == StopCause.LimitReached) {
+            RunCommandFixtures.Save(environment, config with { Model = config.Model with { MonthlyLimitUsd = 0m } });
+        }
+
+        int exit = await (stop == StopCause.NoModel
+            ? InvokeAsync(RunSeams.Production with { EnabledSources = _ => [] })
+            : InvokeAsync(stop == StopCause.ProviderDown ? ApiErrorKind.NotFound : ApiErrorKind.Auth));
 
         Assert.Equal((CliExitCodes.Ok, RunCommandFixtures.Lines(counts, note, saved)), (exit, console.Output.TrimEnd()));
-    }
-
-    [Fact]
-    public async Task ShouldPrintOnlySkipLine_WhenAdsWaitWithNoModel() {
-        RunCommandFixtures.Save(environment, RunCommandFixtures.Config(model: new ModelConfig()));
-
-        int exit = await InvokeAsync(RunSeams.Production with { EnabledSources = _ => [] });
-
-        Assert.Equal(
-            (CliExitCodes.Ok, RunCommandFixtures.Lines(
-                RunCommandFixtures.CountsEnglish, RunCommandFixtures.SkipLine, RunCommandFixtures.SavedEnglish)),
-            (exit, console.Output.TrimEnd()));
-    }
-
-    [Fact]
-    public async Task ShouldPrintPausedNote_WhenMonthlyLimitStopsChecks() {
-        AppConfig config = RunCommandFixtures.Config();
-        RunCommandFixtures.Save(environment, config with { Model = config.Model with { MonthlyLimitUsd = 0m } });
-
-        int exit = await InvokeAsync(ApiErrorKind.Auth);
-
-        Assert.Equal(
-            (CliExitCodes.Ok, RunCommandFixtures.Lines(
-                RunCommandFixtures.CountsEnglish, pausedEnglish, RunCommandFixtures.SavedEnglish)),
-            (exit, console.Output.TrimEnd()));
     }
 
     private Task<int> InvokeAsync(ApiErrorKind kind) => InvokeAsync(RunSeams.Production with {

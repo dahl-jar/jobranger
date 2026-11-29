@@ -1,5 +1,4 @@
 using System.Globalization;
-using Jobranger.Cli.Config;
 using Jobranger.Cli.Features.Ads;
 using Microsoft.Extensions.Time.Testing;
 
@@ -41,8 +40,6 @@ internal static class AdFixtures {
         ["Java", "Søk"],
         ["Bachelor's degree"],
         Assessment);
-
-    public static readonly Targets AllTargets = new() { Subfields = Targets.AllRoles };
 
     public static Ad Numbered(int index) {
         string sourceId = index.ToString(CultureInfo.InvariantCulture);

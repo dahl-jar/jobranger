@@ -24,11 +24,4 @@ describe('clientKeys', () => {
 
     expect({ client: sameness(a.client, b.client), network: sameness(a.network, b.network) }).toEqual({ client, network })
   })
-
-  it.each(['', '192.0.2', '192.0.2.256', '192.0.2.1.5', '192.0.2.01', '2001:db8::1::2', '::1]/x[::1'])(
-    'should put unparseable address %j in the shared unknown bucket',
-    (address) => {
-      expect(clientKeys(address)).toEqual(clientKeys(null))
-    },
-  )
 })

@@ -13,16 +13,13 @@ using Spectre.Console;
 namespace Jobranger.Cli.Tests.Mocks;
 
 internal static class CommandFixtures {
-    public const string FileAccessFailed = "Cannot read a jobranger file. Check the folder permissions.\n";
     public const string DatabaseUnreadable = "Cannot read the jobranger database at {0}.\n";
     public const string DirNotWritable =
         "Cannot create or use the folder {0}. Make it and the folders above it writable, then try again.\n";
 
     private const string logFileName = "2026-10-09.jsonl";
     private const string failureField = "failure";
-    private const string schemaBeforeDevices = "3";
     private const string schemaTooNew = "99";
-    private const int corruptBytes = 4096;
 
     public static Hashtable Environment(TempDir temp, string language) => new() {
         ["HOME"] = temp.Path,
@@ -53,18 +50,7 @@ internal static class CommandFixtures {
                 .Select(FailureText));
 
     [UnsupportedOSPlatform("windows")]
-    public static void RewindSchema(string dbPath) => SetSchema(dbPath, schemaBeforeDevices);
-
-    [UnsupportedOSPlatform("windows")]
     public static void MarkSchemaTooNew(string dbPath) => SetSchema(dbPath, schemaTooNew);
-
-    [UnsupportedOSPlatform("windows")]
-    public static void MakeSchemaNewer(Paths paths) => MarkSchemaTooNew(paths.DbPath());
-
-    public static void CorruptDatabase(Paths paths) {
-        Directory.CreateDirectory(paths.DataDir());
-        File.WriteAllBytes(paths.DbPath(), Encoding.ASCII.GetBytes(new string('x', corruptBytes)));
-    }
 
     public static string WithPath(string line, string path) => string.Format(line, path);
 

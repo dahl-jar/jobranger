@@ -17,7 +17,6 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
 
     private readonly TcpListener listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource stop = new();
-    private readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task serving;
 
     public FakeSmtpServer(Func<FakeSmtpSession, Task> script) {
@@ -32,17 +31,9 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
 
     public List<string> Commands { get; } = [];
 
-    public Task Waiting => waiting.Task.WaitAsync(TestWaits.Step);
-
     public static FakeSmtpServer Accepting(params string[] extensions) => new(async session => {
         await session.SendAsync(greeting);
         await PlayAsync(session, extensions.Length == 0 ? [startTls] : extensions);
-    });
-
-    public static FakeSmtpServer AcceptingTls() => new(async session => {
-        await session.UpgradeAsync();
-        await session.SendAsync(greeting);
-        await PlayAsync(session, []);
     });
 
     public static FakeSmtpServer SlowlyAccepting(Action beforeAnswer) => new(async session => {
@@ -51,21 +42,9 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
         await PlayAsync(session, [startTls], beforeAnswer);
     });
 
-    public static FakeSmtpServer AnsweringQuit(Func<FakeSmtpSession, Task> answerQuit) => new(async session => {
-        await session.SendAsync(greeting);
-        await PlayAsync(session, [startTls], answerQuit: answerQuit);
-    });
-
     public static async Task HelloAsync(FakeSmtpSession session, params string[] extensions) {
         await session.ReadLineAsync();
         await session.SendAsync(HelloReply(extensions));
-    }
-
-    public static async Task ReachStartTlsAsync(FakeSmtpSession session) {
-        await session.SendAsync(greeting);
-        await HelloAsync(session, startTls);
-        await session.ReadLineAsync();
-        await session.SendAsync(startTlsReady);
     }
 
     public string Url(string scheme) => $"{scheme}://127.0.0.1:{Port}";
@@ -75,8 +54,6 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
         byte[] credentials = Convert.FromBase64String(login[(authPlain.Length + 1)..]);
         return Encoding.ASCII.GetString(credentials);
     }
-
-    public void MarkWaiting() => waiting.TrySetResult();
 
     public async ValueTask DisposeAsync() {
         await stop.CancelAsync();
@@ -95,8 +72,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
     private static string HelloReply(IEnumerable<string> extensions) =>
         string.Concat(extensions.Select(extension => $"250-{extension}\r\n")) + okLine;
 
-    private static async Task PlayAsync(
-        FakeSmtpSession session, string[] extensions, Action? beforeAnswer = null, Func<FakeSmtpSession, Task>? answerQuit = null) {
+    private static async Task PlayAsync(FakeSmtpSession session, string[] extensions, Action? beforeAnswer = null) {
         async Task AnswerAsync(string text) {
             beforeAnswer?.Invoke();
             await session.SendAsync(text);
@@ -117,7 +93,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
                 await session.ReadDataAsync();
                 await AnswerAsync(okLine);
             } else if (command == "QUIT") {
-                await (answerQuit?.Invoke(session) ?? AnswerAsync(goodbye));
+                await AnswerAsync(goodbye);
                 return;
             } else {
                 await AnswerAsync(okLine);

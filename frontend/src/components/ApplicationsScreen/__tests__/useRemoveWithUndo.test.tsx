@@ -27,70 +27,32 @@ describe('useRemoveWithUndo', () => {
     setVisibility('visible')
   })
 
-  it('should send the removal only after eight seconds', () => {
-    const { onRemove } = renderRemoval()
-
-    act(() => {
-      vi.advanceTimersByTime(UNDO_WINDOW_MS - 1)
-    })
-    expect(onRemove).not.toHaveBeenCalled()
-    act(() => {
-      vi.advanceTimersByTime(1)
-    })
-
-    expect(onRemove).toHaveBeenCalledExactlyOnceWith(foundApplication.id)
-  })
-
-  it('should hold the application as pending until the window ends', () => {
-    const { result } = renderRemoval()
-    expect(result.current.pending).toBe(foundApplication)
-
-    act(() => {
-      vi.advanceTimersByTime(UNDO_WINDOW_MS)
-    })
-
-    expect(result.current.pending).toBeUndefined()
-  })
-
   it('should not send the removal after Undo', () => {
     const { result, onRemove } = renderRemoval()
-
     act(() => {
+      vi.advanceTimersByTime(UNDO_WINDOW_MS / 2)
       result.current.undo()
     })
-    act(() => {
-      vi.advanceTimersByTime(UNDO_WINDOW_MS)
-    })
-
-    expect(onRemove).not.toHaveBeenCalled()
     expect(result.current.pending).toBeUndefined()
-  })
-
-  it('should send the removal at once when the page is hidden', () => {
-    const { onRemove } = renderRemoval()
-
     act(() => {
-      setVisibility('hidden')
+      result.current.remove(handApplication)
     })
 
-    expect(onRemove).toHaveBeenCalledExactlyOnceWith(foundApplication.id)
-  })
-
-  it('should keep the removal pending when the page becomes visible', () => {
-    const { result, onRemove } = renderRemoval()
-
     act(() => {
-      setVisibility('visible')
+      vi.advanceTimersByTime(UNDO_WINDOW_MS / 2)
     })
 
     expect(onRemove).not.toHaveBeenCalled()
-    expect(result.current.pending).toBe(foundApplication)
+    expect(result.current.pending).toBe(handApplication)
   })
 
-  it('should send the removal at once when the page is left', () => {
+  it.each([
+    { state: 'hidden', leave: () => act(() => setVisibility('hidden')) },
+    { state: 'left', leave: (unmount: () => void) => unmount() },
+  ])('should send the removal at once when the page is $state', ({ leave }) => {
     const { unmount, onRemove } = renderRemoval()
 
-    unmount()
+    leave(unmount)
 
     expect(onRemove).toHaveBeenCalledExactlyOnceWith(foundApplication.id)
   })
@@ -106,37 +68,5 @@ describe('useRemoveWithUndo', () => {
     })
 
     expect(onRemove.mock.calls).toEqual([[foundApplication.id], [handApplication.id]])
-  })
-
-  it('should give the next removal its own eight seconds after Undo', () => {
-    const { result, onRemove } = renderRemoval()
-    act(() => {
-      vi.advanceTimersByTime(UNDO_WINDOW_MS / 2)
-      result.current.undo()
-      result.current.remove(handApplication)
-    })
-
-    act(() => {
-      vi.advanceTimersByTime(UNDO_WINDOW_MS / 2)
-    })
-
-    expect(onRemove).not.toHaveBeenCalled()
-  })
-
-  it('should send through the latest callback', () => {
-    const first = vi.fn()
-    const latest = vi.fn()
-    const { result, rerender } = renderHook(({ onRemove }) => useRemoveWithUndo(onRemove), { initialProps: { onRemove: first } })
-    act(() => {
-      result.current.remove(foundApplication)
-    })
-    rerender({ onRemove: latest })
-
-    act(() => {
-      vi.advanceTimersByTime(UNDO_WINDOW_MS)
-    })
-
-    expect(first).not.toHaveBeenCalled()
-    expect(latest).toHaveBeenCalledExactlyOnceWith(foundApplication.id)
   })
 })

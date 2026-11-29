@@ -10,17 +10,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import anthropic
-import httpx
 import httpx2
 import openai
 from keyring.backend import KeyringBackend
 from keyring.errors import PasswordDeleteError
 
 from jobranger.ads.models import Ad
-from jobranger.catalogue import EmployerFeed, source_plan
-from jobranger.events import CancelToken, RunEvent
+from jobranger.catalogue import EmployerFeed
+from jobranger.events import RunEvent
 from jobranger.matching.assessment import AdAssessment
-from jobranger.matching.classify import Classification
 from jobranger.matching.rules import Match
 from jobranger.providers.base import (
     ClassifyPrompt,
@@ -30,7 +28,6 @@ from jobranger.providers.base import (
     Usage,
 )
 from jobranger.settings import Limits, Targets
-from jobranger.sources.base import FetchContext
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -55,9 +52,7 @@ BLANK_KEY_IDS = ("empty", "spaces")
 NON_ASCII_KEYS = ("fake\u00a0key", "fake\u200bkey", "fak\u00eb-key")
 NON_ASCII_KEY_IDS = ("nbsp", "zero-width space", "accented letter")
 SDK_ENV_VARIABLES = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL")
-SHORT_RETRY_AFTER = {"retry-after-ms": "1"}
 ELSEWHERE_URL = "http://elsewhere.example.test"
-JSON_CONTENT_TYPE = {"content-type": "application/json"}
 MASKED_KEY_MESSAGE = "Incorrect API key provided: sk-proj-****abcd"
 ENV_HEADERS = "x-env-header: leaked\nAuthorization: Bearer env-token"
 SDK_HEADER_ENV = {
@@ -90,15 +85,6 @@ FAKE_LIMITS = Limits(
     hide_masters=True,
 )
 CALL_USAGE = Usage(calls=1, input_tokens=100, output_tokens=20, cost_usd=0.01)
-ASHBY_BOARD = EmployerFeed(
-    kind="ashby", key="example-one", company="Org One AS", board="Org One AS"
-)
-TEAMTAILOR_FEED = EmployerFeed(
-    kind="teamtailor",
-    key="example",
-    company="Example AS",
-    board="https://careers.example.test/jobs.rss?per_page=200",
-)
 OTHER_TEAMTAILOR_FEED = EmployerFeed(
     kind="teamtailor",
     key="org-two",
@@ -141,16 +127,6 @@ def make_match(**overrides: object) -> Match:
         base[name] = tuple(base[name])
     base.update(overrides)
     return Match(**base)
-
-
-def make_classification(**overrides: object) -> Classification:
-    base = classification_payload()
-    for name in ("technologies", "requirements"):
-        base[name] = tuple(base[name])
-    base["match"] = make_match()
-    base["checks"] = ()
-    base.update(overrides)
-    return Classification(**base)
 
 
 def make_ad(**overrides: object) -> Ad:
@@ -337,19 +313,6 @@ class Recorder:
         return json.loads(self.requests[-1].content)
 
 
-def unreadable_replies(
-    wrong_types: object,
-) -> dict[str, Callable[[httpx2.Request], httpx2.Response]]:
-    return {
-        "junk json": lambda request: httpx2.Response(200, json={"unexpected": True}),
-        "wrong types": lambda request: httpx2.Response(200, json=wrong_types),
-        "invalid json": lambda request: httpx2.Response(
-            200, content=b"not json", headers=JSON_CONTENT_TYPE
-        ),
-        "plain text": lambda request: httpx2.Response(200, text="hello"),
-    }
-
-
 def refuse_connection(request: httpx2.Request) -> httpx2.Response:
     raise httpx2.ConnectError("connection refused", request=request)
 
@@ -459,19 +422,3 @@ class ListSink:
     def emit(self, event: RunEvent) -> None:
         with self._lock:
             self.events.append(event)
-
-
-RUN_STARTED = "2026-10-07T03:00:00+00:00"
-
-
-def fetch_context(http: httpx.Client, **overrides: object) -> FetchContext:
-    base: dict[str, object] = {
-        "http": http,
-        "plan": source_plan(targets()),
-        "run_started": RUN_STARTED,
-        "known_ids": frozenset(),
-        "cursors": {},
-        "cancel": CancelToken(),
-    }
-    base.update(overrides)
-    return FetchContext(**base)

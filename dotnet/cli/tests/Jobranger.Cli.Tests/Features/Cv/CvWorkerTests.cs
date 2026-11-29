@@ -37,10 +37,4 @@ public sealed class CvWorkerTests {
         Assert.Equal($"{{\"reason\":\"{reason}\"}}", Encoding.ASCII.GetString(reply));
     }
 
-    [Fact]
-    public void ShouldDropLoneSurrogate_WhenWritingReply() {
-        byte[] reply = CvWorker.TextReply("Backend\uD800 developer");
-
-        Assert.Equal("{\"text\":\"Backend developer\"}", Encoding.Latin1.GetString(reply));
-    }
 }

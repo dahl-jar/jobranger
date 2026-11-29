@@ -18,7 +18,6 @@ export class FakeHub {
   readonly invocations: { target: string; arguments: unknown[] }[] = []
   readonly requestUrls: string[] = []
   readonly tokens: string[] = []
-  clientClosed = false
   private readonly server: Server
   private readonly sockets = new WebSocketServer({ noServer: true })
   private socket: WebSocket | undefined
@@ -47,10 +46,6 @@ export class FakeHub {
     this.socket?.send(JSON.stringify({ type: INVOCATION, target, arguments: args }) + RECORD_SEPARATOR)
   }
 
-  callRaw(frame: string): void {
-    this.socket?.send(frame + RECORD_SEPARATOR)
-  }
-
   closeClient(): void {
     this.socket?.close()
   }
@@ -63,9 +58,6 @@ export class FakeHub {
 
   private accept(client: WebSocket): void {
     this.socket = client
-    client.on('close', () => {
-      this.clientClosed = true
-    })
     let shookHands = false
     client.on('message', (data) => {
       for (const frame of String(data).split(RECORD_SEPARATOR).filter((part) => part !== '')) {

@@ -15,7 +15,6 @@ namespace Jobranger.Cli.Tests.Mocks;
 
 [UnsupportedOSPlatform("windows")]
 internal static class RunCommandFixtures {
-    public const string CancelledRow = "cancelled|1";
     public const int Interrupted = 130;
     public const string CountsEnglish = "0 ads read, 0 new, 0 matches.";
     public const string CountsNorwegian = "0 annonser lest, 0 nye, 0 treff.";

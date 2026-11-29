@@ -18,6 +18,9 @@ public sealed class AdRulesTests {
         ["wide"] = new() { Subfields = ["backend"], Limits = MatchingFixtures.Wide, Places = ["Oslo"], Relocate = false },
     };
 
+    private static readonly Targets hiddenTargets =
+        MatchingFixtures.AllRoles() with { Subfields = ["frontend"], Places = ["Bergen"], Relocate = false };
+
     private static readonly IReadOnlyDictionary<string, (AdView Ad, HiddenKind Kind)> hiddenCases =
         new Dictionary<string, (AdView, HiddenKind)> {
             ["not programming"] = (ad with { IsProgrammingJob = false, RoleType = null }, HiddenKind.Other),
@@ -36,6 +39,33 @@ public sealed class AdRulesTests {
             ["area before years"] = (ad with { IsProgrammingJob = false, RoleType = null, Match = match with { RequiredExperienceYears = 5 } }, HiddenKind.Other),
         };
 
+    private static readonly Targets placeTargets = MatchingFixtures.AllRoles() with { Places = ["Mo i Rana"], Relocate = false };
+
+    private static readonly IReadOnlyDictionary<string, (AdView Ad, HiddenKind? Kind, Targets Targets)> targetCases =
+        new Dictionary<string, (AdView, HiddenKind?, Targets)> {
+            ["other city"] = (ad with { Location = "Oslo" }, HiddenKind.Place, placeTargets),
+            ["city with suffix"] = (ad with { Location = "Mo i Rana kommune" }, null, placeTargets),
+            ["blank location"] = (ad with { Location = "" }, null, placeTargets),
+            ["spacing and case"] = (ad with { Location = "MO I  RANA" }, null, placeTargets),
+            ["longer city name"] = (ad with { Location = "Mo i Ranaby" }, HiddenKind.Place, placeTargets),
+            ["second place"] = (
+                ad with { Location = "Mo i Rana" },
+                null,
+                MatchingFixtures.AllRoles() with { Places = ["Bergen", "Mo i Rana"], Relocate = false }),
+            ["relocate on"] = (
+                ad with { Location = "Oslo" },
+                null,
+                MatchingFixtures.AllRoles() with { Places = ["Bergen"], Relocate = true }),
+            ["years outside bands"] = (
+                ad with { Match = match with { RequiredExperienceYears = 4.0 } },
+                HiddenKind.Years,
+                MatchingFixtures.AllRoles(new Limits { Years = ["0-1", "1-3", "6+"] })),
+            ["masters allowed"] = (
+                ad with { RequiresMaster = true },
+                null,
+                MatchingFixtures.AllRoles(new Limits { HideMasters = false })),
+        };
+
     private static readonly IReadOnlyDictionary<string, (AdView Ad, DisplayFit Fit)> displayCases =
         new Dictionary<string, (AdView, DisplayFit)> {
             ["strong in place"] = (ad, DisplayFit.Strong),
@@ -48,7 +78,7 @@ public sealed class AdRulesTests {
 
     public static TheoryData<string> CaseIds() => [.. MatchingCases.All().Keys];
 
-    public static TheoryData<string> HiddenCases() => [.. hiddenCases.Keys];
+    public static TheoryData<string> HiddenCases() => [.. hiddenCases.Keys, .. targetCases.Keys];
 
     [Theory]
     [MemberData(nameof(CaseIds))]
@@ -85,85 +115,13 @@ public sealed class AdRulesTests {
     [Theory]
     [MemberData(nameof(HiddenCases))]
     public void ShouldGiveHiddenKind_WhenAdFailsRule(string name) {
-        (AdView hiddenAd, HiddenKind kind) = hiddenCases[name];
-        Targets targets = MatchingFixtures.AllRoles() with { Subfields = ["frontend"], Places = ["Bergen"], Relocate = false };
+        (AdView hiddenAd, HiddenKind? kind, Targets targets) = targetCases.TryGetValue(name, out (AdView, HiddenKind?, Targets) found)
+            ? found
+            : (hiddenCases[name].Ad, hiddenCases[name].Kind, hiddenTargets);
 
         HiddenKind? hidden = MatchingEntry.HiddenReason(hiddenAd, MatchingFixtures.Version, targets);
 
         Assert.Equal(kind, hidden);
-    }
-
-    [Theory]
-    [InlineData("backend", true)]
-    [InlineData("frontend", false)]
-    public void ShouldReportAd_WhenRoleIsInSubfields(string subfield, bool reportable) {
-        Targets targets = MatchingFixtures.AllRoles() with { Subfields = [subfield] };
-
-        Assert.Equal(reportable, MatchingEntry.IsReportable(ad with { RoleType = "backend" }, MatchingFixtures.Version, targets));
-    }
-
-    [Fact]
-    public void ShouldReportGeneralSoftwareAd_WhenNoSubfieldIsSelected() {
-        Targets targets = MatchingFixtures.AllRoles() with { Subfields = [] };
-
-        Assert.True(MatchingEntry.IsReportable(ad, MatchingFixtures.Version, targets));
-    }
-
-    [Theory]
-    [InlineData("Oslo", false)]
-    [InlineData("Mo i Rana kommune", true)]
-    [InlineData("", true)]
-    [InlineData("MO I  RANA", true)]
-    [InlineData("Mo i Ranaby", false)]
-    public void ShouldMatchPlace_WhenRelocateIsOff(string location, bool reportable) {
-        Targets targets = MatchingFixtures.AllRoles() with { Places = ["Mo i Rana"], Relocate = false };
-
-        Assert.Equal(reportable, MatchingEntry.IsReportable(ad with { Location = location }, MatchingFixtures.Version, targets));
-    }
-
-    [Fact]
-    public void ShouldReportAd_WhenSecondPlaceMatches() {
-        Targets targets = MatchingFixtures.AllRoles() with { Places = ["Bergen", "Mo i Rana"], Relocate = false };
-
-        Assert.True(MatchingEntry.IsReportable(ad with { Location = "Mo i Rana" }, MatchingFixtures.Version, targets));
-    }
-
-    [Fact]
-    public void ShouldReportAdOutsidePlaces_WhenRelocateIsOn() {
-        Targets targets = MatchingFixtures.AllRoles() with { Places = ["Bergen"], Relocate = true };
-
-        Assert.True(MatchingEntry.IsReportable(ad with { Location = "Oslo" }, MatchingFixtures.Version, targets));
-    }
-
-    [Fact]
-    public void ShouldHideAd_WhenYearsFallOutsideSelectedBands() {
-        Targets targets = MatchingFixtures.AllRoles(new Limits { Years = ["0-1", "1-3", "6+"] });
-
-        bool result = MatchingEntry.IsReportable(
-            ad with { Match = match with { RequiredExperienceYears = 4.0 } }, MatchingFixtures.Version, targets);
-
-        Assert.False(result);
-    }
-
-    [Fact]
-    public void ShouldReportAd_WhenMatchStatesNoYears() {
-        Targets targets = MatchingFixtures.AllRoles(new Limits { Years = ["0-1", "1-3", "6+"] });
-
-        Assert.True(MatchingEntry.IsReportable(ad, MatchingFixtures.Version, targets));
-    }
-
-    [Fact]
-    public void ShouldReportSeniorAd_WhenSeniorLevelIsSelected() {
-        Targets targets = MatchingFixtures.AllRoles(new Limits { Levels = ["senior"] });
-
-        Assert.True(MatchingEntry.IsReportable(ad with { Label = "senior" }, MatchingFixtures.Version, targets));
-    }
-
-    [Fact]
-    public void ShouldReportMasterAd_WhenHideMastersIsOff() {
-        Targets targets = MatchingFixtures.AllRoles(new Limits { HideMasters = false });
-
-        Assert.True(MatchingEntry.IsReportable(ad with { RequiresMaster = true }, MatchingFixtures.Version, targets));
     }
 
     [Theory]

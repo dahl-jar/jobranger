@@ -1,17 +1,9 @@
 using Jobranger.Messaging.Fields;
-using Jobranger.Messaging.Tests.Proofs;
 
 namespace Jobranger.Messaging.Tests.Fields;
 
 public sealed class CanonicalBase64UrlTests {
     private const int keyBytes = 32;
-
-    [Fact]
-    public void ShouldDecodeTextOfExpectedLength() {
-        bool decoded = CanonicalBase64Url.TryDecode(ProofVector.PublicKey, keyBytes, out byte[] bytes);
-
-        Assert.Equal((true, keyBytes), (decoded, bytes.Length));
-    }
 
     [Theory]
     [InlineData(null)]

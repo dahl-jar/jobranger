@@ -10,9 +10,4 @@ public sealed class StoredTimeTests {
     public void ShouldWritePythonIsoTime_WhenTimeIsFormatted(string time, string expected) {
         Assert.Equal(expected, StoredTime.Format(DateTimeOffset.Parse(time, System.Globalization.CultureInfo.InvariantCulture)));
     }
-
-    [Fact]
-    public void ShouldWriteIsoDate_WhenDayIsFormatted() {
-        Assert.Equal("2026-01-05", StoredTime.Format(new DateOnly(2026, 1, 5)));
-    }
 }

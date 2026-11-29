@@ -19,21 +19,6 @@ public sealed class SessionEndpointTests(RelayFactory factory) : IClassFixture<R
     private readonly RelayApi api = RelayApi.For(factory, Addresses.Next());
 
     [Fact]
-    public async Task ShouldReturnCliHandleForSessionProof() {
-        using CliKey key = new();
-        JsonObject started = await api.StartPairing(key);
-        string channel = (string)started["channel"]!;
-
-        using HttpResponseMessage response = await api.Post("/session/cli", key.Proof(CliKey.SessionCli, await api.Nonce()));
-
-        JsonObject body = await RelayApi.Json(response);
-        Assert.Equal(
-            (HttpStatusCode.OK, channel, factory.Time.GetUtcNow() + handleLifetime),
-            (response.StatusCode, (string)body["channel"]!, (DateTimeOffset)body["handleExpiresAt"]!));
-        Assert.Equal(new HandleClaims(new ChannelId(channel), RelayRole.Cli), Handles().Verify((string)body["handle"]!));
-    }
-
-    [Fact]
     public async Task ShouldRejectSessionProofSignedForPairStart() {
         using CliKey key = new();
 

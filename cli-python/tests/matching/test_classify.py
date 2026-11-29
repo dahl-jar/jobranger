@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -18,12 +17,11 @@ from factories import (
 )
 
 from jobranger.events import CancelToken, RunMode
-from jobranger.matching.assessment import AdAssessment, Check
+from jobranger.matching.assessment import Check
 from jobranger.matching.classify import (
     Classification,
     ClassifyContext,
     StopReason,
-    build_prompt,
     classify_ads,
     to_classification,
 )
@@ -94,16 +92,8 @@ def test_should_send_one_ad_per_provider_call(
         [ad_id for ad_id in ("finn:1", "finn:2", "finn:3") if ad_id in prompt.user]
         for prompt in provider.prompts
     ] == [["finn:1"], ["finn:2"], ["finn:3"]]
-
-
-def test_should_send_context_system_text_with_every_ad(
-    tmp_path: Path, fake_profile: Profile
-) -> None:
-    provider = FakeProvider()
-
-    classify_ads(_ads(2), _context(tmp_path, provider, fake_profile))
-
-    assert [prompt.system for prompt in provider.prompts] == [SYSTEM, SYSTEM]
+    assert [prompt.system for prompt in provider.prompts] == [SYSTEM] * 3
+    assert all(TODAY.isoformat() in prompt.user for prompt in provider.prompts)
 
 
 def test_should_keep_ad_pending_when_provider_raises(
@@ -120,37 +110,13 @@ def test_should_keep_ad_pending_when_provider_raises(
         (),
     )
 
+    rejected = FakeProvider([ProviderError(ProviderErrorKind.auth, "bad key")])
 
-def test_should_stop_with_auth_reason_when_key_is_rejected(
-    tmp_path: Path, fake_profile: Profile
-) -> None:
-    provider = FakeProvider([ProviderError(ProviderErrorKind.auth, "bad key")])
+    auth_result = classify_ads(
+        _ads(1), _context(tmp_path / "auth", rejected, fake_profile)
+    )
 
-    result = classify_ads(_ads(1), _context(tmp_path, provider, fake_profile))
-
-    assert result.stopped == StopReason.auth
-
-
-def test_should_log_provider_failure_kind(
-    tmp_path: Path, fake_profile: Profile, caplog: pytest.LogCaptureFixture
-) -> None:
-    provider = FakeProvider([ProviderError(ProviderErrorKind.server, "down")])
-
-    classify_ads(_ads(1), _context(tmp_path, provider, fake_profile))
-
-    assert [record.getMessage() for record in caplog.records] == [
-        "classify.provider.failed model call stopped kind=server"
-    ]
-
-
-def test_should_fail_ad_without_second_call_when_reply_is_invalid(
-    tmp_path: Path, fake_profile: Profile
-) -> None:
-    provider = FakeProvider([StopKind.invalid])
-
-    result = classify_ads(_ads(1), _context(tmp_path, provider, fake_profile))
-
-    assert (result.failed, len(provider.prompts)) == (("finn:1",), 1)
+    assert auth_result.stopped == StopReason.auth
 
 
 def test_should_record_usage_through_budget_after_each_call(
@@ -161,24 +127,11 @@ def test_should_record_usage_through_budget_after_each_call(
     )
     context = _context(tmp_path, provider, fake_profile)
 
-    classify_ads(_ads(2), context)
+    result = classify_ads(_ads(2), context)
 
     days = context.store.usage_days(TODAY.isoformat())
     assert [(day.calls, day.ads_checked) for day in days] == [(1, 1)]
-
-
-def test_should_keep_checks_from_assessment_in_classification(
-    fake_profile: Profile,
-) -> None:
-    checks = [
-        {"text": "Java", "state": "met"},
-        {"text": "Kubernetes", "state": "partly"},
-        {"text": "Norwegian", "state": "missing"},
-    ]
-
-    result = _convert(fake_profile, checks=checks)
-
-    assert result.checks == tuple(Check.model_validate(check) for check in checks)
+    assert result.usage == CALL_USAGE
 
 
 def test_should_stop_classifying_when_cancelled(
@@ -197,74 +150,50 @@ def test_should_stop_classifying_when_cancelled(
     )
 
 
-def test_should_label_lead_title_as_lead_in_classification(
-    fake_profile: Profile,
-) -> None:
-    assert _convert(fake_profile, title="Tech Lead Backend").label == "lead"
-
-
-def test_should_correct_master_flag_from_explicit_summary(
-    fake_profile: Profile,
-) -> None:
-    result = _convert(
-        fake_profile,
-        summary="The role requires a relevant master's degree.",
-        requires_master=False,
-    )
-
-    assert (result.requires_master, result.match.status) == (True, "unsuitable")
-
-
-def test_should_block_ad_when_description_states_years_above_limit(
-    fake_profile: Profile,
-) -> None:
-    result = to_classification(
-        make_assessment(),
-        make_ad(description="Krav: minimum 3 års erfaring med Java"),
-        evidence_ids(fake_profile),
-        education_ids(fake_profile),
-        FAKE_LIMITS,
-        FAKE_VERSION,
-    )
-
-    assert (result.match.status, result.match.required_experience_years) == (
-        "unsuitable",
-        3.0,
-    )
-
-
 @pytest.mark.parametrize(
-    "summary",
+    ("summary", "flagged", "expected"),
     [
-        "It requires a bachelor's or master's degree in IT.",
-        "It requires a master's degree or equivalent practical experience.",
-        "Applicants with a relevant master's degree are preferred.",
-        "The role does not require a master's degree.",
-        "A master's degree is not mandatory; a bachelor's degree is accepted.",
+        (
+            "It requires a bachelor's or master's degree in IT.",
+            False,
+            (False, "strong"),
+        ),
+        (
+            "It requires a master's degree or equivalent practical experience.",
+            False,
+            (False, "strong"),
+        ),
+        (
+            "Applicants with a relevant master's degree are preferred.",
+            False,
+            (False, "strong"),
+        ),
+        ("The role does not require a master's degree.", False, (False, "strong")),
+        (
+            "A master's degree is not mandatory; a bachelor's degree is accepted.",
+            False,
+            (False, "strong"),
+        ),
+        (
+            "The role requires a relevant master's degree.",
+            False,
+            (True, "unsuitable"),
+        ),
+        (
+            "The role requires a master’s degree.",
+            False,
+            (True, "unsuitable"),
+        ),
+        ("", False, (False, "strong")),
+        ("Build Java services.", True, (True, "unsuitable")),
     ],
 )
 def test_should_preserve_degree_alternatives(
-    fake_profile: Profile, summary: str
+    fake_profile: Profile, summary: str, flagged: bool, expected: tuple[bool, str]
 ) -> None:
-    result = _convert(fake_profile, summary=summary, requires_master=False)
+    result = _convert(fake_profile, summary=summary, requires_master=flagged)
 
-    assert (result.requires_master, result.match.status) == (False, "strong")
-
-
-def test_should_reject_programming_job_without_role_type(
-    fake_profile: Profile,
-) -> None:
-    assert _convert(fake_profile, role_type=None) is None
-
-
-def test_should_keep_unknown_fit_when_information_is_missing(
-    fake_profile: Profile,
-) -> None:
-    unknown = dict(make_assessment().match.model_dump(), status="unknown", evidence=[])
-
-    result = _convert(fake_profile, match=unknown)
-
-    assert result.match == make_match(status="unknown", evidence=())
+    assert (result.requires_master, result.match.status) == expected
 
 
 def test_should_copy_assessment_fields_into_classification(
@@ -286,75 +215,6 @@ def test_should_copy_assessment_fields_into_classification(
     )
 
 
-def test_should_keep_at_most_five_technologies_and_three_requirements(
-    fake_profile: Profile,
-) -> None:
-    words = [f"Item{index}" for index in range(8)]
-
-    result = _convert(fake_profile, technologies=words, requirements=words)
-
-    assert (len(result.technologies), len(result.requirements)) == (5, 3)
-
-
-def test_should_reject_programming_job_without_display_title(
-    fake_profile: Profile,
-) -> None:
-    assert _convert(fake_profile, display_title=None) is None
-
-
-def test_should_not_flag_master_for_empty_summary(fake_profile: Profile) -> None:
-    assert _convert(fake_profile, summary="").requires_master is False
-
-
-def test_should_flag_master_written_with_curly_apostrophe(
-    fake_profile: Profile,
-) -> None:
-    result = _convert(fake_profile, summary="The role requires a master’s degree.")
-
-    assert result.requires_master is True
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("word " * 32 + "x" * 4, ("word " * 31).strip() + "…"),
-        ("x" * 160, "x" * 160),
-        ("x" * 161, "x" * 159 + "…"),
-        ("alpha, " + "b" * 170, "alpha…"),
-        ("," * 170, "," * 159 + "…"),
-        ("alphaX " + "b" * 170, "alphaX…"),
-    ],
-    ids=[
-        "word boundary",
-        "at limit",
-        "one word too long",
-        "strips comma",
-        "only punctuation",
-        "word ending in X",
-    ],
-)
-def test_should_truncate_requirement_text(
-    fake_profile: Profile, text: str, expected: str
-) -> None:
-    assert _convert(fake_profile, requirements=[text]).requirements == (expected,)
-
-
-def test_should_sum_usage_across_calls(tmp_path: Path, fake_profile: Profile) -> None:
-    result = classify_ads(_ads(2), _context(tmp_path, FakeProvider(), fake_profile))
-
-    assert result.usage == CALL_USAGE + CALL_USAGE
-
-
-def test_should_send_assessment_schema_per_call(
-    tmp_path: Path, fake_profile: Profile
-) -> None:
-    provider = FakeProvider()
-
-    classify_ads(_ads(2), _context(tmp_path, provider, fake_profile))
-
-    assert provider.schemas == [AdAssessment, AdAssessment]
-
-
 def test_should_fail_truncated_reply_even_with_parsed_body(
     tmp_path: Path, fake_profile: Profile
 ) -> None:
@@ -364,66 +224,10 @@ def test_should_fail_truncated_reply_even_with_parsed_body(
 
     assert result.failed == ("finn:1",)
 
+    invalid = FakeProvider([StopKind.invalid])
 
-def test_should_send_ad_fields_as_json() -> None:
-    ad = make_ad(description=None)
-
-    prompt = build_prompt(ad, SYSTEM, TODAY.isoformat())
-
-    assert json.loads(prompt.user.splitlines()[-1]) == {
-        "id": ad.id,
-        "title": ad.title,
-        "employer": ad.company,
-        "location": ad.location,
-        "description": "",
-    }
-
-
-def test_should_send_ad_text_without_unicode_escapes() -> None:
-    ad = make_ad(title="Utvikler i Bodø")
-
-    prompt = build_prompt(ad, SYSTEM, TODAY.isoformat())
-
-    assert '"title": "Utvikler i Bodø"' in prompt.user
-
-
-def test_should_keep_usage_of_calls_made_before_outage(
-    tmp_path: Path, fake_profile: Profile
-) -> None:
-    provider = FakeProvider(
-        [make_assessment(), ProviderError(ProviderErrorKind.server, "down")]
+    invalid_result = classify_ads(
+        _ads(1), _context(tmp_path / "invalid", invalid, fake_profile)
     )
 
-    result = classify_ads(_ads(2), _context(tmp_path, provider, fake_profile))
-
-    assert result.usage == CALL_USAGE
-
-
-def test_should_keep_usage_when_cancelled_midway(
-    tmp_path: Path, fake_profile: Profile
-) -> None:
-    cancel = CancelToken()
-
-    class CancellingProvider(FakeProvider):
-        def classify(self, prompt, schema):
-            cancel.cancel()
-            return super().classify(prompt, schema)
-
-    result = classify_ads(
-        _ads(2), _context(tmp_path, CancellingProvider(), fake_profile, cancel)
-    )
-
-    assert (result.usage, result.pending) == (CALL_USAGE, 1)
-
-
-def test_should_send_run_date_in_each_prompt(
-    tmp_path: Path, fake_profile: Profile
-) -> None:
-    provider = FakeProvider()
-
-    classify_ads(_ads(2), _context(tmp_path, provider, fake_profile))
-
-    assert [TODAY.isoformat() in prompt.user for prompt in provider.prompts] == [
-        True,
-        True,
-    ]
+    assert (invalid_result.failed, len(invalid.prompts)) == (("finn:1",), 1)

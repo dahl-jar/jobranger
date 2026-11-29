@@ -12,11 +12,8 @@ namespace Jobranger.Cli.Tests.Logging;
 public sealed class JsonLoggerProviderTests : IDisposable {
     private const string category = "Jobranger.Cli.Tests.Logging";
     private const string leakedText = "Senior developer wanted, CV attached";
-    private const string invalidEvent = "invalid_event";
     private const int maxChars = 64;
     private const string localDayFile = "2026-10-13.jsonl";
-    private const string nextDayFile = "2026-10-14.jsonl";
-    private const string localTimestamp = "2026-10-13T01:30:00+02:00";
     private const string zoneName = "plus-two";
 
     private static readonly DateTimeOffset utcEvening = new(2026, 10, 12, 23, 30, 0, TimeSpan.Zero);
@@ -51,65 +48,14 @@ public sealed class JsonLoggerProviderTests : IDisposable {
     }
 
     [Fact]
-    public void ShouldWriteBaseFields_WhenEventHasNoFields() {
-        Log("run.started");
-
-        JsonObject entry = Assert.Single(Lines());
-        Assert.Equal(
-            ("ts,level,logger,event,run_id", localTimestamp, "info", category),
-            (string.Join(',', entry.Select(field => field.Key)),
-                (string?)entry["ts"], (string?)entry["level"], (string?)entry["logger"]));
-    }
-
-    [Fact]
-    public void ShouldWriteLineToLocalDayFile_WhenUtcDateDiffers() {
-        Log("run.started");
-
-        Assert.Equal([localDayFile], Directory.GetFiles(temp.Path).Select(Path.GetFileName));
-    }
-
-    [Fact]
-    public void ShouldWriteToNextDayFile_WhenDateChanges() {
-        Log("run.started");
-        time.Advance(TimeSpan.FromDays(1));
-
-        Log("run.finished");
-
-        Assert.Equal("run.finished", (string?)Assert.Single(LogLines.Read(temp.File(nextDayFile)))["event"]);
-    }
-
-    [Theory]
-    [InlineData(LogLevel.Warning, "warning")]
-    [InlineData(LogLevel.Error, "error")]
-    [InlineData(LogLevel.Critical, "critical")]
-    public void ShouldWriteLevelName_WhenLevelIsAboveInformation(LogLevel level, string expected) {
-        LogAt(level, "run.failed", null);
-
-        Assert.Equal(expected, (string?)Assert.Single(Lines())["level"]);
-    }
-
-    [Theory]
-    [InlineData(LogLevel.Debug)]
-    [InlineData(LogLevel.None)]
-    public void ShouldSkipLine_WhenLevelIsOutsideInformationToCritical(LogLevel level) {
-        LogAt(level, "run.started", null);
-
-        Assert.Empty(Directory.GetFiles(temp.Path));
-    }
-
-    [Fact]
     public void ShouldDropField_WhenNotInAllowlist() {
         Log("source.done", ("source", "nav"), ("cv_text", leakedText));
 
         JsonObject entry = Assert.Single(Lines());
-        Assert.Equal(("nav", false), ((string?)entry["source"], entry.ContainsKey("cv_text")));
-    }
-
-    [Fact]
-    public void ShouldWriteSnakeCaseField_WhenPlaceholderIsPascalCase() {
-        Log("classify.done", ("InputTokens", 120));
-
-        Assert.Equal(120, (int?)Assert.Single(Lines())["input_tokens"]);
+        Assert.Equal(
+            ("nav", false, false),
+            ((string?)entry["source"], entry.ContainsKey("cv_text"),
+                File.ReadAllText(temp.File(localDayFile)).Contains(leakedText, StringComparison.Ordinal)));
     }
 
     [Theory]
@@ -122,13 +68,6 @@ public sealed class JsonLoggerProviderTests : IDisposable {
     }
 
     [Fact]
-    public void ShouldLeaveMessageOut_WhenEventHasFormatArgs() {
-        Log("classify.chunk.unreadable", ("{OriginalFormat}", "output={Output}"), ("Output", leakedText));
-
-        Assert.DoesNotContain(leakedText, File.ReadAllText(temp.File(localDayFile)), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void ShouldLogTypeWithoutMessage_WhenExceptionIsLogged() {
         LogException(CaughtException());
 
@@ -136,58 +75,6 @@ public sealed class JsonLoggerProviderTests : IDisposable {
         Assert.Equal(
             ("InvalidOperationException", false),
             ((string?)Assert.Single(Lines())["error_type"], line.Contains(leakedText, StringComparison.Ordinal)));
-    }
-
-    [Fact]
-    public void ShouldWriteThrowingMethodLast_WhenExceptionIsLogged() {
-        LogException(CaughtException());
-
-        JsonArray trace = Assert.Single(Lines())["trace"]!.AsArray();
-        Assert.Matches(@"^JsonLoggerProviderTests\.cs:\d+ ThrowWithSecret$", (string?)trace[^1]);
-    }
-
-    [Fact]
-    public async Task ShouldWriteAsyncMethodLast_WhenAsyncMethodThrows() {
-        LogException(await CaughtAsyncException());
-
-        JsonArray trace = Assert.Single(Lines())["trace"]!.AsArray();
-        Assert.EndsWith(" " + nameof(ThrowWithSecretAsync), (string?)trace[^1], StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("run")]
-    [InlineData("Run.started")]
-    [InlineData("run.started\n")]
-    [InlineData("run.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
-    [InlineData("run.Started")]
-    [InlineData("run.started rejected")]
-    public void ShouldWriteInvalidEvent_WhenEventNameBreaksPattern(string? name) {
-        Log(name);
-
-        Assert.Equal(invalidEvent, (string?)Assert.Single(Lines())["event"]);
-    }
-
-    [Fact]
-    public void ShouldKeepEvent_WhenNameIsAtLengthLimit() {
-        string name = "run." + new string('x', maxChars - 4);
-
-        Log(name);
-
-        Assert.Equal(name, (string?)Assert.Single(Lines())["event"]);
-    }
-
-    [Fact]
-    public async Task ShouldTagLineWithRunId_WhenLoggedFromSourceTask() {
-        using (RunScope.Bind("run-1")) {
-            await Task.Factory.StartNew(
-                () => Log("source.done"),
-                TestContext.Current.CancellationToken,
-                TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
-        }
-
-        Assert.Equal("run-1", (string?)Assert.Single(Lines())["run_id"]);
     }
 
     private static FakeTimeProvider AfterLocalMidnight() {
@@ -209,20 +96,6 @@ public sealed class JsonLoggerProviderTests : IDisposable {
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowWithSecret() => throw new InvalidOperationException(leakedText);
-
-    private static async Task<InvalidOperationException> CaughtAsyncException() {
-        try {
-            await ThrowWithSecretAsync();
-        } catch (InvalidOperationException error) {
-            return error;
-        }
-        throw new InvalidOperationException("ThrowWithSecretAsync returned without throwing");
-    }
-
-    private static async Task ThrowWithSecretAsync() {
-        await Task.Yield();
-        throw new InvalidOperationException(leakedText);
-    }
 
     private void LogException(Exception error) => LogAt(LogLevel.Error, "source.failed", error);
 

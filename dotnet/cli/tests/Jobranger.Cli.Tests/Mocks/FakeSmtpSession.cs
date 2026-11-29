@@ -8,7 +8,6 @@ internal sealed class FakeSmtpSession(Stream network, FakeSmtpServer server, Can
     private const string dataEnd = ".";
     private const string stuffedDot = "..";
     private const string lineEnd = "\r\n";
-    private const int helloBufferBytes = 4096;
 
     private Stream stream = network;
     private StreamReader reader = Reader(network);
@@ -41,16 +40,6 @@ internal sealed class FakeSmtpSession(Stream network, FakeSmtpServer server, Can
             line = await ReadRawLineAsync();
         }
         server.Messages.Add(Encoding.Latin1.GetBytes(data.ToString()));
-    }
-
-    public async Task ReadClientHelloAsync() {
-        byte[] hello = new byte[helloBufferBytes];
-        await stream.ReadAtLeastAsync(hello, 1, cancellationToken: cancellationToken);
-    }
-
-    public async Task StallAsync() {
-        server.MarkWaiting();
-        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
     }
 
     public void Dispose() {

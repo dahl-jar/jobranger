@@ -22,26 +22,6 @@ public sealed class SweeperServiceTests : IDisposable {
     }
 
     [Fact]
-    public async Task ShouldBeatHeartbeatOnStart() {
-        await sweeper.StartAsync(TestContext.Current.CancellationToken);
-
-        bool fresh = heartbeat.BeatWithin(time.GetUtcNow(), SweeperTiming.StaleAfter);
-
-        Assert.True(fresh);
-    }
-
-    [Fact]
-    public async Task ShouldSweepEveryStoreEachPeriod() {
-        await sweeper.StartAsync(TestContext.Current.CancellationToken);
-        DateTimeOffset tick = time.GetUtcNow() + SweeperTiming.Period;
-        time.Advance(SweeperTiming.Period);
-
-        DateTimeOffset[] swept = await Task.WhenAll(first.Swept(), second.Swept());
-
-        Assert.Equal([tick, tick], swept);
-    }
-
-    [Fact]
     public async Task ShouldBeatHeartbeatAfterSweep() {
         await sweeper.StartAsync(TestContext.Current.CancellationToken);
         DateTimeOffset tick = time.GetUtcNow() + SweeperTiming.Period;

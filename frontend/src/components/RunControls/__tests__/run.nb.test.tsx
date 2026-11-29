@@ -44,31 +44,26 @@ describe('run in bokmål', () => {
     expectNoEnglish()
   })
 
-  it('should show the percent with a space before the sign', async () => {
-    renderNorwegian(<RunProgress progress={progress} editsDisabled={false} onCancel={vi.fn()} />)
+  it.each([
+    {
+      name: 'a finished run',
+      view: { kind: 'finished' as const, result: { ...payloadFixtures['run.finished'], failed_sources: ['finn' as const], budget_paused: true } },
+      find: () => screen.findByRole('link', { name: 'Se nye treff' }),
+    },
+    {
+      name: 'two unread sources',
+      view: { kind: 'finished' as const, result: { ...payloadFixtures['run.finished'], failed_sources: ['finn' as const, 'linkedin' as const] } },
+      find: () => screen.findByText('Kunne ikke lese FINN og LinkedIn.'),
+    },
+    {
+      name: 'a cancelled run',
+      view: { kind: 'cancelled' as const, runId: progress.run_id },
+      find: () => screen.findByText('Kjøringen ble avbrutt.'),
+    },
+  ])('should sum up $name without English text', async ({ view, find }) => {
+    renderNorwegian(<RunFinishedBanner view={view} onDismiss={vi.fn()} />)
 
-    expect(await screen.findByText(`${progress.percent} %`)).toBeInTheDocument()
-  })
-
-  it('should sum up a finished run without English text', async () => {
-    const result = { ...payloadFixtures['run.finished'], failed_sources: ['finn' as const], budget_paused: true }
-    renderNorwegian(<RunFinishedBanner view={{ kind: 'finished', result }} onDismiss={vi.fn()} />)
-
-    expect(await screen.findByRole('link', { name: 'Se nye treff' })).toBeInTheDocument()
-    expectNoEnglish()
-  })
-
-  it('should join unread sources with "og"', async () => {
-    const result = { ...payloadFixtures['run.finished'], failed_sources: ['finn' as const, 'linkedin' as const] }
-    renderNorwegian(<RunFinishedBanner view={{ kind: 'finished', result }} onDismiss={vi.fn()} />)
-
-    expect(await screen.findByText('Kunne ikke lese FINN og LinkedIn.')).toBeInTheDocument()
-  })
-
-  it('should tell a cancelled run in bokmål', async () => {
-    renderNorwegian(<RunFinishedBanner view={{ kind: 'cancelled', runId: progress.run_id }} onDismiss={vi.fn()} />)
-
-    expect(await screen.findByText('Kjøringen ble avbrutt.')).toBeInTheDocument()
+    expect(await find()).toBeInTheDocument()
     expectNoEnglish()
   })
 

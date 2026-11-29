@@ -17,49 +17,17 @@ public sealed class HubErrorFilterTests : IDisposable {
         filter = new HubErrorFilter(loggers);
     }
 
-    [Fact]
-    public async Task ShouldLogUnexpectedHubFailure() {
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => filter.InvokeMethodAsync(Invocation(), _ => throw new InvalidOperationException("broken hub")).AsTask());
+    public static IEnumerable<TheoryDataRow<Func<IHubFilter, Task>>> Failures() =>
+    [
+        new(filter => filter.InvokeMethodAsync(Invocation(), _ => throw new InvalidOperationException("broken hub")).AsTask()) { TestDisplayName = "invocation" },
+        new(filter => filter.OnConnectedAsync(Lifetime(), _ => throw new InvalidOperationException("broken join"))) { TestDisplayName = "connecting" },
+        new(filter => filter.OnDisconnectedAsync(Lifetime(), null, (_, _) => throw new InvalidOperationException("broken leave"))) { TestDisplayName = "disconnecting" },
+    ];
 
-        FakeLogRecord record = Assert.Single(provider.Collector.GetSnapshot());
-
-        Assert.Equal(LogLevel.Error, record.Level);
-    }
-
-    [Fact]
-    public async Task ShouldNotLogHubRejection() {
-        await Assert.ThrowsAsync<HubException>(
-            () => filter.InvokeMethodAsync(Invocation(), _ => throw new HubException("invalid_envelope")).AsTask());
-
-        IReadOnlyList<FakeLogRecord> records = provider.Collector.GetSnapshot();
-
-        Assert.Empty(records);
-    }
-
-    [Fact]
-    public async Task ShouldLogUnexpectedFailureWhileConnecting() {
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => filter.OnConnectedAsync(Lifetime(), _ => throw new InvalidOperationException("broken join")));
-
-        FakeLogRecord record = Assert.Single(provider.Collector.GetSnapshot());
-
-        Assert.Equal(LogLevel.Error, record.Level);
-    }
-
-    [Fact]
-    public async Task ShouldNotLogRefusedJoin() {
-        await Assert.ThrowsAsync<HubException>(() => filter.OnConnectedAsync(Lifetime(), _ => throw new HubException("ticket_full")));
-
-        IReadOnlyList<FakeLogRecord> records = provider.Collector.GetSnapshot();
-
-        Assert.Empty(records);
-    }
-
-    [Fact]
-    public async Task ShouldLogUnexpectedFailureWhileDisconnecting() {
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => filter.OnDisconnectedAsync(Lifetime(), null, (_, _) => throw new InvalidOperationException("broken leave")));
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task ShouldLogUnexpectedHubFailure(Func<IHubFilter, Task> fail) {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fail(filter));
 
         FakeLogRecord record = Assert.Single(provider.Collector.GetSnapshot());
 

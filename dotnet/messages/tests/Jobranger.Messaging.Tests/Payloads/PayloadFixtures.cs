@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Jobranger.Messaging.Tests.Payloads;
@@ -17,15 +16,6 @@ public static class PayloadFixtures {
     public static byte[] Golden(string fileName) => File.ReadAllBytes(Path.Combine(goldenFolder, fileName));
 
     public static byte[] Invalid(string fileName) => File.ReadAllBytes(Path.Combine(invalidFolder, fileName));
-
-    public static JsonObject GoldenNode(string fileName) => JsonNode.Parse(Golden(fileName))!.AsObject();
-
-    public static byte[] Utf8(JsonNode node) => Encoding.UTF8.GetBytes(node.ToJsonString());
-
-    public static byte[] GoldenWithExtra(string fileName, string extra) {
-        string json = Encoding.UTF8.GetString(Golden(fileName));
-        return Encoding.UTF8.GetBytes(json.Replace("\"v\": 1,", "\"v\": 1, " + extra, StringComparison.Ordinal));
-    }
 
     private static TheoryData<string> Names(string folder) {
         IEnumerable<string> names = Directory.GetFiles(folder, "*.json")

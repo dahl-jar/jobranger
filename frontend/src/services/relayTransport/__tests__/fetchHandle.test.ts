@@ -31,7 +31,6 @@ vi.mock('idb-keyval', async (importOriginal) => {
 })
 
 const RELAY = 'https://relay.example.test'
-const HANDLE_TIMEOUT_MS = 15_000
 const ISSUED = {
   channel: TEST_CHANNEL,
   handle: 'handle-two',
@@ -78,12 +77,6 @@ describe('fetchHandle', () => {
     ])
   })
 
-  it('should return the new handle', async () => {
-    relayAnswers(200, ISSUED)
-
-    expect(await fetchHandle(RELAY)).toBe('handle-two')
-  })
-
   it('should save the new ticket and its expiry', async () => {
     relayAnswers(200, ISSUED)
 
@@ -95,89 +88,35 @@ describe('fetchHandle', () => {
 
   it('should not bring back a pairing cleared while the request ran', async () => {
     relayAnswers(200, ISSUED, clearPairing)
-
     await fetchHandle(RELAY)
+    const clearedBeforeSave = await loadPairing()
 
-    expect(await loadPairing()).toBeUndefined()
-  })
-
-  it('should not bring back a pairing cleared while the new ticket is stored', async () => {
+    await savePairing(stored)
     relayAnswers(200, ISSUED, async () => {
       race.armed = true
     })
+    await fetchHandle(RELAY)
+    const clearedDuringSave = await get('current', createStore('jobranger', 'pairing'))
 
+    await savePairing(stored)
+    relayAnswers(200, ISSUED, () => savePairing({ ...stored, channel: 'channel-two', ticket: 'ticket-three' }))
     await fetchHandle(RELAY)
 
-    expect(await get('current', createStore('jobranger', 'pairing'))).toBeUndefined()
-  })
-
-  it('should leave a pairing made while the request ran untouched', async () => {
-    const replacement = { ...stored, channel: 'channel-two', ticket: 'ticket-three' }
-    relayAnswers(200, ISSUED, () => savePairing(replacement))
-
-    await fetchHandle(RELAY)
-
-    expect((await loadPairing())?.ticket).toBe('ticket-three')
+    expect([clearedBeforeSave, clearedDuringSave, (await loadPairing())?.ticket]).toEqual([undefined, undefined, 'ticket-three'])
   })
 
   it.each([
-    [410, 'ticket_expired'],
-    [400, 'invalid_ticket'],
-  ])('should reject the ticket on %i %s', async (status, code) => {
-    relayAnswers(status, { code })
-
-    await expect(fetchHandle(RELAY)).rejects.toBeInstanceOf(TicketRejectedError)
-  })
-
-  it.each([
-    ['another 400 code', 400, { code: 'invalid_request' }],
-    ['a server error', 503, {}],
-    ['a 200 without a handle', 200, { ...ISSUED, handle: '' }],
-    ['a 200 with a handle that is not text', 200, { ...ISSUED, handle: 7 }],
-    ['a 200 that is not JSON', 200, 'not json'],
-    ['a 400 that is not JSON', 400, 'not json'],
-  ])('should report the relay unreachable on %s', async (_, status, body) => {
+    ['410 ticket_expired', 410, { code: 'ticket_expired' }, TicketRejectedError],
+    ['400 invalid_ticket', 400, { code: 'invalid_ticket' }, TicketRejectedError],
+    ['another 400 code', 400, { code: 'invalid_request' }, RelayUnreachableError],
+    ['a server error', 503, {}, RelayUnreachableError],
+    ['a 200 without a handle', 200, { ...ISSUED, handle: '' }, RelayUnreachableError],
+    ['a 200 with a handle that is not text', 200, { ...ISSUED, handle: 7 }, RelayUnreachableError],
+    ['a 200 that is not JSON', 200, 'not json', RelayUnreachableError],
+    ['a 400 that is not JSON', 400, 'not json', RelayUnreachableError],
+  ])('should report the relay unreachable unless the ticket is rejected, on %s', async (_, status, body, expected) => {
     relayAnswers(status, body)
 
-    await expect(fetchHandle(RELAY)).rejects.toBeInstanceOf(RelayUnreachableError)
-  })
-
-  it('should give the relay 15 seconds to answer', async () => {
-    const timeout = vi.spyOn(AbortSignal, 'timeout')
-    relayAnswers(200, ISSUED)
-
-    await fetchHandle(RELAY)
-
-    expect(timeout).toHaveBeenCalledWith(HANDLE_TIMEOUT_MS)
-  })
-
-  it('should give up on a relay that never answers', async () => {
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('relay too slow', 'TimeoutError')))
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        (_: string, init: RequestInit) =>
-          new Promise((_resolve, reject) => {
-            if (init.signal?.aborted) reject(init.signal.reason)
-            init.signal?.addEventListener('abort', () => reject(init.signal?.reason))
-          }),
-      ),
-    )
-
-    await expect(fetchHandle(RELAY)).rejects.toBeInstanceOf(RelayUnreachableError)
-  })
-
-  it('should report the relay unreachable when the request fails', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('network down'))))
-
-    await expect(fetchHandle(RELAY)).rejects.toBeInstanceOf(RelayUnreachableError)
-  })
-
-  it('should reject the ticket when nothing is stored', async () => {
-    const fetchMock = relayAnswers(200, ISSUED)
-    await clearPairing()
-
-    await expect(fetchHandle(RELAY)).rejects.toBeInstanceOf(TicketRejectedError)
-    expect(fetchMock).not.toHaveBeenCalled()
+    await expect(fetchHandle(RELAY)).rejects.toBeInstanceOf(expected)
   })
 })

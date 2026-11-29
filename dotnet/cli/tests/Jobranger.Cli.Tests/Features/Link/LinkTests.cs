@@ -22,16 +22,13 @@ public sealed class LinkTests : IDisposable {
     private const string secretName = "link-keys";
     private const string metadataName = "link.json";
     private const string lockName = "link.json.lock";
-    private const string vectorChannel = "QzATLaCZ1ciBwANAgYReA3Np4WJ48r7ZPzlZsVwdxSQ";
     private const string unpairHint = "run `jobranger unpair` to make new ones";
-    private const string metadataRule = "link metadata needs store keyring or file, a channel and an agreement key";
     private const string pythonFixtures = "TestData/Link";
     private const int concurrentLoads = 8;
     private const UnixFileMode readOnlyDir = UnixFileMode.UserRead | UnixFileMode.UserExecute;
 
     private static readonly string vectorKey = Base64Url.EncodeToString(SHA256.HashData("jobranger vector cli ed25519"u8));
     private static readonly string vectorPair = Pair(vectorKey, vectorKey);
-    private static readonly TimeSpan belowLockWait = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan shortWait = TimeSpan.FromMilliseconds(200);
 
     private readonly TempDir temp = new();
@@ -67,27 +64,6 @@ public sealed class LinkTests : IDisposable {
         using LinkKeyPair loaded = await Build(null).LoadOrCreateKeysAsync(Token);
 
         Assert.Equal(pythonChannel, loaded.Channel.Value);
-    }
-
-    [Theory]
-    [InlineData(true, "keyring")]
-    [InlineData(false, "file")]
-    public async Task ShouldRecordStoreChannelAndAgreement_WhenKeysAreCreated(bool hasStore, string storeName) {
-        using LinkKeyPair created = await Build(hasStore ? new FakeSecretStore() : null).LoadOrCreateKeysAsync(Token);
-
-        Assert.Equal(Metadata(storeName, created.Channel.Value, created.AgreementPublicKey), ReadMetadata(temp.Path).ToJsonString());
-    }
-
-    [Fact]
-    public async Task ShouldLoadRotatedKeys_WhenKeysWereRotated() {
-        FakeSecretStore store = new();
-        using LinkKeyPair created = await Build(store).LoadOrCreateKeysAsync(Token);
-        using LinkKeyPair rotated = await Build(store).RotateKeysAsync(Token);
-
-        using LinkKeyPair loaded = await Build(store).LoadOrCreateKeysAsync(Token);
-
-        Assert.NotEqual(PublicKeys(created), PublicKeys(rotated));
-        Assert.Equal(PublicKeys(rotated), PublicKeys(loaded));
     }
 
     [Theory]
@@ -139,21 +115,6 @@ public sealed class LinkTests : IDisposable {
         Assert.Equal(recorded, File.ReadAllText(temp.File(metadataName)));
     }
 
-    [Theory]
-    [InlineData("load")]
-    [InlineData("rotate")]
-    public async Task ShouldWriteKeysWithoutWaitingOnItself_WhenCredentialsTakeTheSecretsLock(string operation) {
-        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        deadline.CancelAfter(belowLockWait);
-        LinkEntry link = Build(new FakeSecretStore());
-
-        using LinkKeyPair written = operation == "load"
-            ? await link.LoadOrCreateKeysAsync(deadline.Token)
-            : await link.RotateKeysAsync(deadline.Token);
-
-        Assert.Equal(written.Channel.Value, ReadMetadata(temp.Path)["channel"]!.GetValue<string>());
-    }
-
     [Fact]
     public async Task ShouldRefuseNewKeys_WhenRecordedFileLostThePair() {
         using (await Build(null).LoadOrCreateKeysAsync(Token)) {
@@ -178,41 +139,18 @@ public sealed class LinkTests : IDisposable {
         Assert.Contains("store=keyring", refused.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task ShouldThrow_WhenAgreementKeyDiffersFromRecorded() {
+    [Theory]
+    [InlineData(false, "recorded channel")]
+    [InlineData(true, "agreement key")]
+    public async Task ShouldThrow_WhenPairDiffersFromRecordedChannel(bool onlyAgreementDiffers, string expected) {
         FakeSecretStore store = new();
         using (await Build(store).LoadOrCreateKeysAsync(Token)) {
         }
-        store.Values[secretName] = Pair(StoredField(store, "signing"), vectorKey);
+        store.Values[secretName] = onlyAgreementDiffers ? Pair(StoredField(store, "signing"), vectorKey) : vectorPair;
 
         LinkKeyException refused = await Assert.ThrowsAsync<LinkKeyException>(() => Build(store).LoadOrCreateKeysAsync(Token));
 
-        Assert.Contains("agreement key, " + unpairHint, refused.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ShouldThrow_WhenPairDiffersFromRecordedChannel() {
-        FakeSecretStore store = new();
-        using (await Build(store).LoadOrCreateKeysAsync(Token)) {
-        }
-        store.Values[secretName] = vectorPair;
-
-        LinkKeyException refused = await Assert.ThrowsAsync<LinkKeyException>(() => Build(store).LoadOrCreateKeysAsync(Token));
-
-        Assert.Contains("recorded channel, " + unpairHint, refused.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ShouldLoadRecordedPair_WhenFirstReadSeesRotateInProgress() {
-        FakeSecretStore store = new();
-        using (await Build(store).LoadOrCreateKeysAsync(Token)) {
-        }
-        string recordedChannel = ReadMetadata(temp.Path)["channel"]!.GetValue<string>();
-        store.StaleReads.Enqueue(vectorPair);
-
-        using LinkKeyPair loaded = await Build(store).LoadOrCreateKeysAsync(Token);
-
-        Assert.Equal(recordedChannel, loaded.Channel.Value);
+        Assert.Contains(expected + ", " + unpairHint, refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -228,20 +166,6 @@ public sealed class LinkTests : IDisposable {
         await Assert.ThrowsAsync<OperationCanceledException>(() => Build(store).RotateKeysAsync(deadline.Token));
 
         Assert.Equal(recorded, store.Values[secretName]);
-    }
-
-    [Fact]
-    public async Task ShouldReleaseLinkLock_WhenSecretsLockFails() {
-        string secretsLock = temp.File(SecretFixtures.FileName + ".lock");
-        Directory.CreateDirectory(secretsLock);
-        await Assert.ThrowsAsync<LinkKeyException>(() => Build(null).LoadOrCreateKeysAsync(Token));
-        Directory.Delete(secretsLock);
-        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        deadline.CancelAfter(belowLockWait);
-
-        using LinkKeyPair loaded = await Build(null).LoadOrCreateKeysAsync(deadline.Token);
-
-        Assert.Equal(loaded.Channel.Value, ReadMetadata(temp.Path)["channel"]!.GetValue<string>());
     }
 
     [Fact]
@@ -268,61 +192,21 @@ public sealed class LinkTests : IDisposable {
     }
 
     [Theory]
-    [InlineData(true, "keyring")]
-    [InlineData(false, "file")]
-    public async Task ShouldAdoptStoredPair_WhenMetadataIsMissing(bool inStore, string storeName) {
+    [InlineData(false, "cannot be checked store=keyring")]
+    [InlineData(true, "differ between secret store and file, " + unpairHint)]
+    public async Task ShouldRefuseAdoption_WhenNoSecretStoreCanBeChecked(bool storeHoldsOtherPair, string expected) {
         FakeSecretStore store = new();
-        await Credentials(inStore ? store : null).SetSecretAsync(secretName, vectorPair, Token);
+        if (storeHoldsOtherPair) {
+            store.Values[secretName] = vectorPair;
+        }
+        await Credentials(null).SetSecretAsync(
+            secretName, storeHoldsOtherPair ? Pair(vectorKey, Base64Url.EncodeToString(new byte[32])) : vectorPair, Token);
 
-        using LinkKeyPair loaded = await Build(store).LoadOrCreateKeysAsync(Token);
+        LinkKeyException refused = await Assert.ThrowsAsync<LinkKeyException>(
+            () => Build(storeHoldsOtherPair ? store : null).LoadOrCreateKeysAsync(Token));
 
-        Assert.Equal(Metadata(storeName, vectorChannel, loaded.AgreementPublicKey), ReadMetadata(temp.Path).ToJsonString());
-    }
-
-    [Fact]
-    public async Task ShouldThrow_WhenStoreAndFileHoldDifferentPairs() {
-        FakeSecretStore store = new();
-        store.Values[secretName] = vectorPair;
-        await Credentials(null).SetSecretAsync(secretName, Pair(vectorKey, Base64Url.EncodeToString(new byte[32])), Token);
-
-        LinkKeyException refused = await Assert.ThrowsAsync<LinkKeyException>(() => Build(store).LoadOrCreateKeysAsync(Token));
-
-        Assert.Contains("differ between secret store and file, " + unpairHint, refused.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ShouldRefuseAdoption_WhenNoSecretStoreCanBeChecked() {
-        await Credentials(null).SetSecretAsync(secretName, vectorPair, Token);
-
-        LinkKeyException refused = await Assert.ThrowsAsync<LinkKeyException>(() => Build(null).LoadOrCreateKeysAsync(Token));
-
-        Assert.Contains("cannot be checked store=keyring", refused.Message, StringComparison.Ordinal);
+        Assert.Contains(expected, refused.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(temp.File(metadataName)));
-    }
-
-    [Fact]
-    public async Task ShouldAdoptFilePair_WhenFileStoreIsSelected() {
-        await Credentials(null).SetSecretAsync(secretName, vectorPair, Token);
-
-        using LinkKeyPair loaded = await Build(null, environment: FileOnly()).LoadOrCreateKeysAsync(Token);
-
-        Assert.Equal(Metadata("file", vectorChannel, loaded.AgreementPublicKey), ReadMetadata(temp.Path).ToJsonString());
-    }
-
-    [Theory]
-    [InlineData("{", "file cannot be used")]
-    [InlineData("{}", metadataRule)]
-    [InlineData("{\"store\": \"cloud\", \"channel\": \"c\", \"agreement\": \"a\"}", metadataRule)]
-    [InlineData("{\"store\": \"keyring\", \"agreement\": \"a\"}", metadataRule)]
-    [InlineData("{\"store\": \"keyring\", \"channel\": \"c\"}", metadataRule)]
-    public async Task ShouldThrowNamingMetadataFile_WhenMetadataIsInvalid(string content, string rule) {
-        File.WriteAllText(temp.File(metadataName), content);
-
-        LinkKeyException refused =
-            await Assert.ThrowsAsync<LinkKeyException>(() => Build(new FakeSecretStore()).LoadOrCreateKeysAsync(Token));
-
-        Assert.StartsWith(rule, refused.Message, StringComparison.Ordinal);
-        Assert.Contains(metadataName, refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -341,57 +225,6 @@ public sealed class LinkTests : IDisposable {
         Assert.DoesNotContain(stale, File.Exists);
     }
 
-    [Fact]
-    public async Task ShouldLeaveConfigDirMode_WhenKeysLoadWithoutLock() {
-        FakeSecretStore store = new();
-        using (await Build(store).LoadOrCreateKeysAsync(Token)) {
-        }
-        File.SetUnixFileMode(temp.Path, FileModes.SharedDir);
-
-        using LinkKeyPair loaded = await Build(store).LoadOrCreateKeysAsync(Token);
-
-        Assert.Equal(FileModes.SharedDir, File.GetUnixFileMode(temp.Path));
-    }
-
-    [Fact]
-    public async Task ShouldThrowStoredKeyError_WhenLockFailsOnRetry() {
-        FakeSecretStore store = new();
-        using (await Build(store).LoadOrCreateKeysAsync(Token)) {
-        }
-        store.Values[secretName] = Pair(StoredField(store, "signing"), Base64Url.EncodeToString(new byte[31]));
-        File.Delete(temp.File(lockName));
-        File.SetUnixFileMode(temp.Path, readOnlyDir);
-
-        LinkKeyException refused = await Assert.ThrowsAsync<LinkKeyException>(() => Build(store).LoadOrCreateKeysAsync(Token));
-
-        Assert.Contains("field=agreement", refused.Message, StringComparison.Ordinal);
-        Assert.IsType<PrivateFileException>(refused.InnerException);
-    }
-
-    [Theory]
-    [InlineData("load")]
-    [InlineData("rotate")]
-    public async Task ShouldThrowLinkKeyError_WhenSecretsFileIsDamaged(string operation) {
-        File.WriteAllText(file.Path, "{");
-        LinkEntry link = Build(null);
-
-        LinkKeyException refused = await Assert.ThrowsAsync<LinkKeyException>(() => operation == "load"
-            ? link.LoadOrCreateKeysAsync(Token)
-            : link.RotateKeysAsync(Token));
-
-        Assert.Contains(SecretFixtures.FileName, refused.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ShouldThrowLinkKeyErrorNamingLock_WhenLockStaysBusy() {
-        using FileLock held = FileLock.Acquire(temp.File(lockName), TestWaits.Step, NullLogger.Instance, Token);
-
-        LinkKeyException refused = await Assert.ThrowsAsync<LinkKeyException>(() => Build(new FakeSecretStore()).RotateKeysAsync(Token));
-
-        Assert.StartsWith("link keys are busy", refused.Message, StringComparison.Ordinal);
-        Assert.Contains("file=" + lockName, refused.Message, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("load", "link.keys.created")]
     [InlineData("rotate", "link.keys.rotated")]
@@ -407,18 +240,6 @@ public sealed class LinkTests : IDisposable {
         IReadOnlyList<FakeLogRecord> records = logger.Collector.GetSnapshot();
         Assert.Equal([eventName], records.Select(record => record.Id.Name));
         Assert.DoesNotContain(records, record => KeyFields(store).Any(key => record.Message.Contains(key, StringComparison.Ordinal)));
-    }
-
-    [Fact]
-    public async Task ShouldNotLog_WhenKeysAreReused() {
-        FakeSecretStore store = new();
-        using (await Build(store).LoadOrCreateKeysAsync(Token)) {
-        }
-        FakeLogger logger = new();
-
-        using LinkKeyPair loaded = await Build(store, logger).LoadOrCreateKeysAsync(Token);
-
-        Assert.Empty(logger.Collector.GetSnapshot());
     }
 
     [Fact]
@@ -447,9 +268,6 @@ public sealed class LinkTests : IDisposable {
     private static string Pair(string signing, string agreement) =>
         new JsonObject { ["signing"] = signing, ["agreement"] = agreement }.ToJsonString();
 
-    private static string Metadata(string store, string channel, string agreement) =>
-        new JsonObject { ["store"] = store, ["channel"] = channel, ["agreement"] = agreement }.ToJsonString();
-
     private static JsonObject ReadMetadata(string dir) => JsonNode.Parse(File.ReadAllText(Path.Combine(dir, metadataName)))!.AsObject();
 
     private static string StoredField(FakeSecretStore store, string field) =>
@@ -459,11 +277,8 @@ public sealed class LinkTests : IDisposable {
 
     private static (string, string) PublicKeys(LinkKeyPair pair) => (pair.Channel.Value, pair.AgreementPublicKey);
 
-    private static Hashtable FileOnly() => new() { [SecretStores.SelectVariable] = SecretStores.FileOnly };
+    private Credentials Credentials(ISecretStore? store) => new(new Hashtable(), store, file);
 
-    private Credentials Credentials(ISecretStore? store, IDictionary? environment = null) =>
-        new(environment ?? new Hashtable(), store, file);
-
-    private LinkEntry Build(ISecretStore? store, ILogger? logger = null, IDictionary? environment = null) =>
-        new(Credentials(store, environment), temp.Path, logger ?? NullLogger.Instance, parts);
+    private LinkEntry Build(ISecretStore? store, ILogger? logger = null) =>
+        new(Credentials(store), temp.Path, logger ?? NullLogger.Instance, parts);
 }

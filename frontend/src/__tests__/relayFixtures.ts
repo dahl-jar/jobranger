@@ -1,4 +1,3 @@
-import { RelayUnreachableError } from '@/services/relayTransport/fetchHandle'
 import { clearPairingOf, generateWebKeys, loadPairing, type StoredPairing } from '@/services/pairingStore/pairingStorage'
 import type { SeenStorage } from '@/services/pairingStore/lastSeenStorage'
 import type { RelayDeps } from '@/hooks/useRelay'
@@ -9,7 +8,6 @@ import { until } from '@/__tests__/waitForAsyncWork'
 export const LONG_DELAY_MS = 60_000
 export const TEST_AGENT = 'Firefox on macOS'
 export const LAST_SEEN_KEY = 'jobranger.lastSeen'
-export const SEEN_AT = '2026-10-13T14:02:00.000Z'
 export const CLAIM_OK: ClaimResult = {
   kind: 'ok',
   channel: TEST_CHANNEL,
@@ -69,13 +67,4 @@ export async function answerUnknownDevice(relay: FakeRelay, peer: CliPeer): Prom
   relay.presence(true)
   await until(() => relay.sent.length > 0)
   peer.sendHello({ t: 'unknown_device' }, relay.sent[0]?.sid)
-}
-
-export function failingFirstHandle(): () => Promise<string> {
-  let calls = 0
-  return async () => {
-    calls += 1
-    if (calls === 1) throw new RelayUnreachableError('offline')
-    return 'handle-two'
-  }
 }

@@ -114,16 +114,13 @@ public sealed class RootCommandTests {
 
         Assert.NotEmpty(console.Output);
         Assert.DoesNotContain(EnglishTexts(helpOption), text => console.Output.Contains(text, StringComparison.Ordinal));
-    }
 
-    [Fact]
-    public async Task ShouldWriteNoEnglish_WhenParseFailsInNorwegian() {
-        using RecordingConsole console = new();
-        RootCommand root = CommandFixtures.CreateRoot(console, Locales.Norwegian);
+        using RecordingConsole failing = new();
+        RootCommand failingRoot = CommandFixtures.CreateRoot(failing, Locales.Norwegian);
 
-        await root.RunAsync([unknownOption], TestContext.Current.CancellationToken);
+        await failingRoot.RunAsync([unknownOption], TestContext.Current.CancellationToken);
 
-        string written = console.Output + console.Errors;
+        string written = failing.Output + failing.Errors;
         Assert.NotEmpty(written);
         Assert.DoesNotContain(EnglishTexts(unknownOption), text => written.Contains(text, StringComparison.Ordinal));
     }

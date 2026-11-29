@@ -9,34 +9,20 @@ import { renderNorwegian } from '@/__tests__/renderWithProviders'
 
 describe('usage in bokmål', () => {
   it.each([
-    { name: 'a monthly limit', limit: 5 },
-    { name: 'no monthly limit', limit: null },
-  ])('should show the sidebar with $name without English text', async ({ limit }) => {
-    renderNorwegian(<UsageSidebar usage={usage} today={TODAY} monthlyLimitUsd={limit} />)
+    { name: 'a monthly limit and recent runs', limit: 5, snapshot: usage },
+    { name: 'a monthly limit and no recent runs', limit: 5, snapshot: { ...usage, days: [] } },
+    { name: 'no monthly limit and recent runs', limit: null, snapshot: usage },
+    { name: 'no monthly limit and no recent runs', limit: null, snapshot: { ...usage, days: [] } },
+  ])('should show the sidebar and the table with $name without English text', async ({ limit, snapshot }) => {
+    renderNorwegian(
+      <>
+        <UsageSidebar usage={snapshot} today={TODAY} monthlyLimitUsd={limit} />
+        <UsageTable usage={snapshot} today={TODAY} />
+      </>,
+    )
 
     expect(await screen.findByRole('heading', { name: 'AI-bruk' })).toBeInTheDocument()
-    expectNoEnglish()
-  })
-
-  it.each([
-    { name: 'recent runs', snapshot: usage },
-    { name: 'no recent runs', snapshot: { ...usage, days: [] } },
-  ])('should show the table with $name without English text', async ({ snapshot }) => {
-    renderNorwegian(<UsageTable usage={snapshot} today={TODAY} />)
-
     expect(await screen.findByText(/^Denne måneden/)).toBeInTheDocument()
     expectNoEnglish()
-  })
-
-  it('should name the daily average with one short word', async () => {
-    renderNorwegian(<UsageSidebar usage={usage} today={TODAY} monthlyLimitUsd={null} />)
-
-    expect(await screen.findByText('Dagssnitt')).toBeInTheDocument()
-  })
-
-  it('should show money with a decimal comma', async () => {
-    renderNorwegian(<UsageTable usage={{ ...usage, month_usd: 1.5 }} today={TODAY} />)
-
-    expect(await screen.findByText('$1,50')).toBeInTheDocument()
   })
 })

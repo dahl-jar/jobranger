@@ -1,7 +1,7 @@
 import { decodeBase64Url, encodeBase64Url } from '@/helpers/base64url'
 import type { Envelope } from '@/contract/envelope.gen'
 import type { ConnectRelay, RelayEvents } from '@/services/relayTransport/transportTypes'
-import { cliPairTag, FakeCli } from '@/__tests__/fakeCli'
+import { FakeCli } from '@/__tests__/fakeCli'
 
 export const TEST_CHANNEL = 'QzATLaCZ1ciBwANAgYReA3Np4WJ48r7ZPzlZsVwdxSQ'
 
@@ -13,19 +13,15 @@ const RELAY_BYTES_PER_SECOND = 262_144
 
 type BrowserStep = Record<string, string>
 
-export function readHello(ciphertext: string): BrowserStep {
-  return JSON.parse(new TextDecoder().decode(decodeBase64Url(ciphertext))) as BrowserStep
-}
-
 function readStep(envelope: Envelope): BrowserStep {
-  return readHello(envelope.ciphertext)
+  return JSON.parse(new TextDecoder().decode(decodeBase64Url(envelope.ciphertext))) as BrowserStep
 }
 
-export function helloText(step: Record<string, unknown>): string {
+function helloText(step: Record<string, unknown>): string {
   return encodeBase64Url(new TextEncoder().encode(JSON.stringify(step)))
 }
 
-export class VirtualClock {
+class VirtualClock {
   ms = 0
 
   now = (): number => this.ms
@@ -65,11 +61,7 @@ export class FakeRelay {
   readonly handles: string[] = []
   events: RelayEvents | undefined
   stopped = false
-  failSends = false
-  sendGate: Promise<void> | undefined
-  failNextSend = false
   sendCalls = 0
-  onlineAtConnect = false
   peer: CliPeer | undefined
 
   connect: ConnectRelay = async (handle, events) => {
@@ -77,16 +69,9 @@ export class FakeRelay {
     this.events = events
     const messages = new RelayBucket(RELAY_MESSAGES_BURST, RELAY_MESSAGES_PER_SECOND, this.clock.now())
     const bytes = new RelayBucket(RELAY_BYTES_BURST, RELAY_BYTES_PER_SECOND, this.clock.now())
-    if (this.onlineAtConnect) events.onPresence({ cli_online: true })
     return {
       send: async (envelope) => {
         this.sendCalls += 1
-        await this.sendGate
-        if (this.failNextSend) {
-          this.failNextSend = false
-          throw new Error('relay refused the send')
-        }
-        if (this.failSends) throw new Error('relay refused the send')
         const now = this.clock.now()
         if (this.limitRate && !(messages.take(1, now) && bytes.take(envelope.ciphertext.length, now))) throw new Error('rate_limited')
         this.sent.push(envelope)
@@ -120,10 +105,8 @@ export class FakeRelay {
 }
 
 export interface PeerOptions {
-  pairCode?: string
   confirmMac?: (mac: Uint8Array) => Uint8Array
   replyToCommit?: boolean
-  replyToReveal?: boolean
 }
 
 export class CliPeer {
@@ -166,14 +149,9 @@ export class CliPeer {
     }
     const step = readStep(envelope)
     if (step.t === 'commit') this.commits.push(step)
-    if (step.t === 'commit' && this.options.replyToCommit !== false && (await this.acceptsTag(step))) await this.onCommit(envelope.sid, step)
-    if (step.t === 'reveal' && this.options.replyToReveal !== false) await this.onReveal(step)
+    if (step.t === 'commit' && this.options.replyToCommit !== false) await this.onCommit(envelope.sid, step)
+    if (step.t === 'reveal') await this.onReveal(step)
     if (step.t === 'confirm') this.browserConfirmed = await this.verifyBrowser(step)
-  }
-
-  private async acceptsTag(step: BrowserStep): Promise<boolean> {
-    if (this.options.pairCode === undefined) return true
-    return step.pair_tag === (await cliPairTag(this.options.pairCode, decodeBase64Url(TEST_CHANNEL)))
   }
 
   private async onCommit(sid: string, step: BrowserStep): Promise<void> {

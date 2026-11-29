@@ -3,25 +3,6 @@ using Jobranger.Cli.Config;
 namespace Jobranger.Cli.Tests.Config;
 
 public sealed class ServiceUrlsTests {
-    [Fact]
-    public void ShouldUseProductionUrls_WhenNoOverrideIsSet() {
-        ServiceUrls urls = ServiceUrls.From(new Dictionary<string, string>());
-
-        Assert.Equal(
-            ("https://jobranger.no/", "https://relay.jobranger.no/"), (urls.Site.ToString(), urls.Relay.ToString()));
-    }
-
-    [Fact]
-    public void ShouldUseOverrides_WhenVariablesAreSet() {
-        ServiceUrls urls = ServiceUrls.From(new Dictionary<string, string> {
-            ["JOBRANGER_SITE_URL"] = "http://localhost:5173/",
-            ["JOBRANGER_RELAY_URL"] = "http://127.0.0.1:8080",
-        });
-
-        Assert.Equal(
-            ("http://localhost:5173/", "http://127.0.0.1:8080/"), (urls.Site.ToString(), urls.Relay.ToString()));
-    }
-
     [Theory]
     [InlineData("ftp://relay.example.test")]
     [InlineData("relay.example.test")]

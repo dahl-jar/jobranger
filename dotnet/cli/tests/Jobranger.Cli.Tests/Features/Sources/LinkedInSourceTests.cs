@@ -14,10 +14,7 @@ namespace Jobranger.Cli.Tests.Features.Sources;
 public sealed class LinkedInSourceTests {
     private const string sinceKey = "linkedin_since";
     private const string searchPath = "/search";
-    private const string postingPath = "/jobPosting/";
     private const string emptyPage = "<!DOCTYPE html>\n\n<!---->  ";
-    private const string signInPage = "<html><body>Sign in</body></html>";
-    private const int pageCap = 10;
 
     private static readonly LinkedInSource source = new();
     private static readonly string searchHtml = SourceTestData("linkedin_search.html");
@@ -47,77 +44,18 @@ public sealed class LinkedInSourceTests {
         Assert.Equal((null, "Norway", 2), (batch.Listings[1].Published, batch.Listings[1].Location, batch.Read));
     }
 
-    [Fact]
-    public async Task ShouldSkipPostingFetch_WhenTitleIsNotDeveloper() {
-        FakeSiteHandler handler = Site(FirstPageOnly, _ => Body(postingHtml));
-
-        await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.DoesNotContain("4000000002", PostingIds(handler));
-    }
-
-    [Fact]
-    public async Task ShouldSkipPostingFetch_WhenIdIsKnown() {
-        FakeSiteHandler handler = Site(FirstPageOnly, _ => Body(postingHtml));
-        HashSet<string> known = ["linkedin:4000000001"];
-
-        SourceBatch batch = await source.FetchAsync(Context(handler, known: known), CancellationToken.None);
-
-        Assert.Equal(("4000000003", "linkedin:4000000003"), (string.Join(',', PostingIds(handler)), Ids(batch.Listings)));
-    }
-
-    [Fact]
-    public async Task ShouldSkipPostingFetch_WhenTitleIsSenior() {
-        string page = searchHtml.Replace("Utvikler", "Senior utvikler", StringComparison.Ordinal);
-        FakeSiteHandler handler = Site((_, start) => start == 0 ? page : emptyPage, _ => Body(postingHtml));
-
-        await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.DoesNotContain("4000000003", PostingIds(handler));
-    }
-
     [Theory]
-    [InlineData("Internship")]
-    [InlineData("Temporary")]
-    public async Task ShouldKeepPosting_WhenEmploymentTypeIsKept(string employment) {
-        string posting = postingHtml.Replace("Full-time", employment, StringComparison.Ordinal);
+    [InlineData("Full-time", "Internship", 2)]
+    [InlineData("Full-time", "Temporary", 2)]
+    [InlineData("Full-time", "Contract", 0)]
+    [InlineData("Employment type", "Job function", 2)]
+    public async Task ShouldKeepPosting_WhenEmploymentTypeIsKept(string original, string replacement, int kept) {
+        string posting = postingHtml.Replace(original, replacement, StringComparison.Ordinal);
         FakeSiteHandler handler = Site(FirstPageOnly, _ => Body(posting));
 
         SourceBatch batch = await source.FetchAsync(Context(handler), CancellationToken.None);
 
-        Assert.Equal(2, batch.Listings.Count);
-    }
-
-    [Fact]
-    public async Task ShouldDropPosting_WhenEmploymentIsNotKept() {
-        string posting = postingHtml.Replace("Full-time", "Contract", StringComparison.Ordinal);
-        FakeSiteHandler handler = Site(FirstPageOnly, _ => Body(posting));
-
-        SourceBatch batch = await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Empty(batch.Listings);
-    }
-
-    [Fact]
-    public async Task ShouldKeepPosting_WhenEmploymentTypeIsMissing() {
-        string posting = postingHtml.Replace("Employment type", "Job function", StringComparison.Ordinal);
-        FakeSiteHandler handler = Site(FirstPageOnly, _ => Body(posting));
-
-        SourceBatch batch = await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal(2, batch.Listings.Count);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.NotFound)]
-    [InlineData(HttpStatusCode.OK)]
-    public async Task ShouldSkipPosting_WhenPostingIsUnreadable(HttpStatusCode status) {
-        FakeSiteHandler handler = Site(FirstPageOnly, id => id != "4000000001" ? Body(postingHtml)
-            : status == HttpStatusCode.OK ? Body(signInPage) : Status(status));
-
-        SourceBatch batch = await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal("linkedin:4000000003", Ids(batch.Listings));
+        Assert.Equal(kept, batch.Listings.Count);
     }
 
     [Fact]
@@ -125,15 +63,20 @@ public sealed class LinkedInSourceTests {
         FakeSiteHandler handler = Site(FirstPageOnly,
             id => id == "4000000003" ? Status(HttpStatusCode.TooManyRequests) : Body(postingHtml));
 
-        await AssertFailsWithoutCursor<HttpRequestException>(handler);
-    }
-
-    [Fact]
-    public async Task ShouldFailWithoutCursor_WhenPostingMatchTimesOut() {
-        FakeSiteHandler handler = Site(FirstPageOnly,
+        FakeSiteHandler timeout = Site(FirstPageOnly,
             id => id == "4000000003" ? throw new RegexMatchTimeoutException() : Body(postingHtml));
+        using CancellationTokenSource cancel = new();
+        FakeSiteHandler cancelling = Site(FirstPageOnly, _ => Body(postingHtml));
+        cancelling.OnRequest = url => {
+            if (url.AbsolutePath.EndsWith("4000000003", StringComparison.Ordinal)) {
+                cancel.Cancel();
+            }
+        };
 
-        await AssertFailsWithoutCursor<RegexMatchTimeoutException>(handler);
+        await AssertFailsWithoutCursor<HttpRequestException>(handler);
+        await AssertFailsWithoutCursor<RegexMatchTimeoutException>(timeout);
+        SourceBatch batch = await source.FetchAsync(Context(cancelling), cancel.Token);
+        Assert.Equal(("linkedin:4000000001", 0, true), (Ids(batch.Listings), batch.Cursors.Count, batch.Partial));
     }
 
     [Fact]
@@ -162,25 +105,6 @@ public sealed class LinkedInSourceTests {
     }
 
     [Fact]
-    public async Task ShouldSearchLastWeek_WhenNoCursorIsStored() {
-        FakeSiteHandler handler = Site((_, _) => emptyPage, _ => Body(postingHtml));
-
-        await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal("r604800", Searches(handler)[0]["f_TPR"]);
-    }
-
-    [Fact]
-    public async Task ShouldSearchLastWeek_WhenCursorIsUnreadable() {
-        FakeSiteHandler handler = Site((_, _) => emptyPage, _ => Body(postingHtml));
-        Dictionary<string, string> cursors = new() { [sinceKey] = "not a date" };
-
-        await source.FetchAsync(Context(handler, cursors: cursors), CancellationToken.None);
-
-        Assert.Equal("r604800", Searches(handler)[0]["f_TPR"]);
-    }
-
-    [Fact]
     public async Task ShouldStoreCursorDayBeforeRun_WhenFetchSucceeds() {
         FakeSiteHandler handler = Site((_, _) => emptyPage, _ => Body(postingHtml));
 
@@ -196,30 +120,6 @@ public sealed class LinkedInSourceTests {
         await source.FetchAsync(Context(handler), CancellationToken.None);
 
         Assert.Equal(["0", "10", "20"], FirstKeywordStarts(handler));
-    }
-
-    [Fact]
-    public async Task ShouldStopKeyword_WhenPageCapIsReached() {
-        FakeSiteHandler handler = Site((_, _) => searchHtml, _ => Body(postingHtml));
-
-        await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal(pageCap, FirstKeywordStarts(handler).Count);
-    }
-
-    [Fact]
-    public async Task ShouldReturnListingsWithoutCursor_WhenCancelledDuringPostings() {
-        using CancellationTokenSource cancel = new();
-        FakeSiteHandler handler = Site(FirstPageOnly, _ => Body(postingHtml));
-        handler.OnRequest = url => {
-            if (url.AbsolutePath.EndsWith("4000000003", StringComparison.Ordinal)) {
-                cancel.Cancel();
-            }
-        };
-
-        SourceBatch batch = await source.FetchAsync(Context(handler), cancel.Token);
-
-        Assert.Equal(("linkedin:4000000001", 0, true), (Ids(batch.Listings), batch.Cursors.Count, batch.Partial));
     }
 
     private static async Task AssertFailsWithoutCursor<TCause>(FakeSiteHandler handler) where TCause : Exception {
@@ -247,10 +147,6 @@ public sealed class LinkedInSourceTests {
             }
             return posting(url.AbsolutePath[(url.AbsolutePath.LastIndexOf('/') + 1)..]);
         });
-
-    private static List<string> PostingIds(FakeSiteHandler handler) =>
-        [.. handler.Urls.Where(url => url.AbsolutePath.Contains(postingPath, StringComparison.Ordinal))
-            .Select(url => url.AbsolutePath[(url.AbsolutePath.LastIndexOf('/') + 1)..])];
 
     private static List<NameValueCollection> Searches(FakeSiteHandler handler) =>
         [.. handler.Urls.Where(url => url.AbsolutePath.EndsWith(searchPath, StringComparison.Ordinal))

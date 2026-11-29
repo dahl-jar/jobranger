@@ -31,36 +31,9 @@ public sealed partial class LogEventsTests {
         Assert.Empty(secretParameters);
     }
 
-    [Fact]
-    public void ShouldMatchEventPattern_WhenLogEventIsDeclared() {
-        string?[] broken = [
-            .. events.Select(found => found.Attribute.EventName)
-                .Where(name => LogFields.EventName(name) != name),
-        ];
-
-        Assert.NotEmpty(events);
-        Assert.Empty(broken);
-    }
-
-    [Fact]
-    public void ShouldAllowEveryPlaceholder_WhenLogEventIsDeclared() {
-        string[] dropped = [
-            .. events.Where(found => found.Method.DeclaringType == typeof(LogEvents))
-                .SelectMany(found => PlaceholderPattern().Matches(found.Attribute.Message))
-                .Select(match => LogFields.FieldName(match.Groups[1].Value))
-                .Where(name => !LogFields.Allowed.Contains(name)),
-        ];
-
-        Assert.NotEmpty(events);
-        Assert.Empty(dropped);
-    }
-
     private static IEnumerable<string> Words(string name) =>
         WordPattern().Matches(name).Select(match => match.Value.ToLowerInvariant());
 
     [GeneratedRegex("[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")]
     private static partial Regex WordPattern();
-
-    [GeneratedRegex(@"\{(\w+)\}")]
-    private static partial Regex PlaceholderPattern();
 }

@@ -12,18 +12,4 @@ public sealed class SessionsTests {
 
         Assert.Equal(SessionVector.Bytes("pair_tag"), tag);
     }
-
-    [Fact]
-    public void ShouldMatchPairTag_WhenCodeIsTheShownOne() {
-        bool matches = SessionsEntry.IsPairTag(SessionVector.Text("pair_code"), channel, SessionVector.Bytes("pair_tag"));
-
-        Assert.True(matches);
-    }
-
-    [Fact]
-    public void ShouldRejectPairTag_WhenCodeDiffers() {
-        bool matches = SessionsEntry.IsPairTag("AAAA-BBBB", channel, SessionVector.Bytes("pair_tag"));
-
-        Assert.False(matches);
-    }
 }

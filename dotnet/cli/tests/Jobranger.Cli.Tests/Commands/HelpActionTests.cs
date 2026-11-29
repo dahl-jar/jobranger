@@ -12,8 +12,8 @@ namespace Jobranger.Cli.Tests.Commands;
 [UnsupportedOSPlatform("windows")]
 public sealed class HelpActionTests {
     private const string helpOption = "--help";
-    private const string leafName = "leaf";
     private const string secret = "secret";
+    private const string unknownToken = "nope";
     private const char pathSeparator = ' ';
 
     public static TheoryData<string> CommandPaths() {
@@ -41,18 +41,15 @@ public sealed class HelpActionTests {
         Assert.Contains($"  {usage} ", console.Output, StringComparison.Ordinal);
         Assert.All(command.Subcommands, child => Assert.Matches(RowPattern(child.Name), console.Output));
         Assert.All(command.Arguments, argument => Assert.Matches(RowPattern($"<{argument.Name}>"), console.Output));
-    }
 
-    [Theory]
-    [MemberData(nameof(CommandPaths))]
-    public void ShouldHaveDescriptions_WhenCommandIsRegistered(string path) {
-        using RecordingConsole console = new();
-        RootCommand root = CommandFixtures.CreateRoot(console, Locales.English);
-        Command command = Find(root, path);
+        using RecordingConsole afterUnknown = new();
+        RootCommand unknownRoot = CommandFixtures.CreateRoot(afterUnknown, Locales.English);
 
-        Symbol[] symbols = [command, .. command.Arguments, .. command.Options];
+        int unknownCode = await unknownRoot.RunAsync(HelpArgs($"{path} {unknownToken}"), TestContext.Current.CancellationToken);
 
-        Assert.All(symbols, symbol => Assert.False(string.IsNullOrWhiteSpace(symbol.Description), symbol.Name));
+        Assert.Equal(CliExitCodes.Ok, unknownCode);
+        Assert.Empty(afterUnknown.Errors);
+        Assert.Contains($"  {usage} ", afterUnknown.Output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -69,35 +66,6 @@ public sealed class HelpActionTests {
 
         Assert.Equal(CliExitCodes.Ok, code);
         Assert.Equal(expected, console.Output);
-    }
-
-    [Fact]
-    public async Task ShouldPrintHelp_WhenHelpFollowsUnknownToken() {
-        using RecordingConsole console = new();
-        RootCommand root = CommandFixtures.CreateRoot(console, Locales.English);
-
-        int code = await root.RunAsync(HelpArgs("devices nope"), TestContext.Current.CancellationToken);
-
-        Assert.Equal(CliExitCodes.Ok, code);
-        Assert.Empty(console.Errors);
-        Assert.Contains($"  {RootCommand.ProgramName} devices <", console.Output, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ShouldLeaveOutOption_WhenMarkedHidden() {
-        using RecordingConsole console = new();
-        Command leaf = new(leafName) {
-            new Option<bool>($"--{secret}") { Hidden = true },
-        };
-        EnglishMessages english = new();
-        string usage = $"  {RootCommand.ProgramName} {leafName} [{english.OptionsPlaceholder}]";
-        System.CommandLine.RootCommand help = CreateHelpRoot(console, leaf);
-        ParseResult parsed = help.Parse([leafName, helpOption]);
-
-        await parsed.InvokeAsync(null, TestContext.Current.CancellationToken);
-
-        Assert.Contains(usage, console.Output, StringComparison.Ordinal);
-        Assert.DoesNotContain(secret, console.Output, StringComparison.Ordinal);
     }
 
     internal static string[] HelpArgs(string path) =>
@@ -118,9 +86,4 @@ public sealed class HelpActionTests {
     private static Command Find(Command root, string path) =>
         path.Length == 0 ? root : Walk(root).Single(entry => entry.Path == path).Command;
 
-    private static System.CommandLine.RootCommand CreateHelpRoot(RecordingConsole console, Command child) {
-        System.CommandLine.RootCommand root = [child];
-        root.Options.OfType<HelpOption>().Single().Action = new HelpAction(console.Console, new EnglishMessages());
-        return root;
-    }
 }

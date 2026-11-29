@@ -4,7 +4,6 @@ namespace Jobranger.Cli.Tests.Mocks;
 
 internal static class EnvelopeFixtures {
     public const string Sid = "AAAAAAAAAAAAAAAAAAAAAA";
-    public const string EmptySealed = "AAAAAAAAAAAAAAAAAAAAAA";
 
     private const int version = 1;
     private const string helloKind = "hello";

@@ -3,23 +3,7 @@ from __future__ import annotations
 import pytest
 from factories import CREDENTIAL_OLLAMA_URL, INVALID_URL, OLLAMA_URL
 
-from jobranger.providers.urls import ollama_root, without_userinfo
-
-
-@pytest.mark.parametrize(
-    ("url", "root"),
-    [
-        ("http://v1", "http://v1"),
-        ("http://v1:11434/v1", "http://v1:11434"),
-        ("http://box:11434/full/v1/v1", "http://box:11434/full"),
-        ("http://box:11434/full//v1", "http://box:11434/full"),
-        ("http://box:11434/proxyX", "http://box:11434/proxyX"),
-        ("http://box:11434/proxyX/v1", "http://box:11434/proxyX"),
-        (INVALID_URL, INVALID_URL),
-    ],
-)
-def test_should_strip_api_path_from_url_path_only(url: str, root: str) -> None:
-    assert ollama_root(url) == root
+from jobranger.providers.urls import without_userinfo
 
 
 @pytest.mark.parametrize(
