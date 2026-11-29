@@ -1,13 +1,9 @@
-using System.Globalization;
-using Jobranger.Cli.Config;
 using Jobranger.Cli.Storage;
 using Microsoft.Data.Sqlite;
 
 namespace Jobranger.Cli.Features.Ads;
 
 internal sealed partial class AdStore {
-    public const int ClosedKeepDays = 30;
-
     private const string closeColumns =
         "active = 0, closed_at = COALESCE(closed_at, $now), closed_reason = COALESCE(closed_reason, 'removed')";
     private const string reopenColumns = "active = 1, closed_at = NULL, closed_reason = NULL";
@@ -28,13 +24,7 @@ internal sealed partial class AdStore {
         "UPDATE ads SET closed_at = $as_of, closed_reason = 'deadline' "
         + "WHERE active = 1 AND closed_at IS NULL AND deadline IS NOT NULL "
         + "AND date(deadline) IS NOT NULL AND date(deadline) < date($as_of)";
-    private const string closedSql =
-        "SELECT id, closed_at, closed_reason FROM ads WHERE closed_at IS NOT NULL "
-        + "AND date(closed_at) >= date($as_of, $keep) ORDER BY closed_at DESC, id";
     private const string closedSinceSql = "SELECT COUNT(*) FROM ads WHERE closed_at >= $since";
-    private const string keepDaysPrefix = "-";
-    private const string keepDaysSuffix = " days";
-    private const int closedOnLength = 10;
 
     public void SetActive(string adId, bool active) {
         if (active) {
@@ -71,20 +61,6 @@ internal sealed partial class AdStore {
 
     public int ClosePastDeadline(DateOnly asOf) =>
         SqlCommands.Execute(connection, null, closePastDeadlineSql, ("$as_of", StoredTime.Format(asOf)));
-
-    public IReadOnlyList<ClosedAd> Closed(DateOnly asOf, int keepDays = ClosedKeepDays) {
-        List<(string Id, string ClosedAt, string? Reason)> rows = SqlCommands.Query(connection, null, closedSql,
-            reader => (reader.GetString(0), reader.GetString(1), reader.OptionalText(2)),
-            ("$as_of", StoredTime.Format(asOf)),
-            ("$keep", keepDaysPrefix + keepDays.ToString(CultureInfo.InvariantCulture) + keepDaysSuffix));
-        Dictionary<string, Ad> ads = ById(rows.Select(row => row.Id)).ToDictionary(ad => ad.Id, StringComparer.Ordinal);
-        IReadOnlyDictionary<string, IReadOnlySet<AdAction>> actions = Actions();
-        return [.. rows.Select(row => new ClosedAd(
-            ads[row.Id],
-            row.ClosedAt[..Math.Min(closedOnLength, row.ClosedAt.Length)],
-            row.Reason is string reason ? WireNames.Parse<ClosedReason>(reason) : ClosedReason.Removed,
-            YourAction(actions, row.Id)))];
-    }
 
     public long ClosedSince(string since) => SqlCommands.Scalar(connection, null, closedSinceSql, ("$since", since));
 }

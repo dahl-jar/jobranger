@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Jobranger.Cli.Tests.Mocks;
@@ -10,8 +11,15 @@ internal sealed class PtyProcess : IAsyncDisposable {
     private const string terminalVariable = "TERM";
     private const string terminalType = "xterm-256color";
     private const int bufferChars = 4096;
+    private const string dotnetName = "dotnet";
+    private const string workerAssembly = "jobranger.dll";
+    private const int runtimeDepth = 3;
 
     private static readonly TimeSpan keyboardReady = TimeSpan.FromMilliseconds(300);
+
+    private static readonly string muxer = Path.GetFullPath(Path.Combine(
+        RuntimeEnvironment.GetRuntimeDirectory(), string.Concat(Enumerable.Repeat("../", runtimeDepth)), dotnetName));
+    private static readonly string workerDll = Path.Combine(AppContext.BaseDirectory, workerAssembly);
 
     private readonly Process process;
     private readonly StringBuilder transcript = new();
@@ -64,7 +72,7 @@ internal sealed class PtyProcess : IAsyncDisposable {
     }
 
     private static string Command(string[] arguments) =>
-        "exec " + string.Join(' ', new[] { CvFixtures.Muxer, CvFixtures.WorkerDll }.Concat(arguments).Select(Quoted));
+        "exec " + string.Join(' ', new[] { muxer, workerDll }.Concat(arguments).Select(Quoted));
 
     private static string Quoted(string value) => $"'{value}'";
 

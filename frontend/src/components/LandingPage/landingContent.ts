@@ -1,5 +1,3 @@
-import { en } from '@/i18n/en'
-
 export const INSTALL_MANAGERS = [
   { id: 'pip', command: 'pip install jobranger' },
   { id: 'uv', command: 'uv tool install jobranger' },
@@ -17,7 +15,3 @@ export const NAV_SECTIONS = [
   { href: '#free', id: 'free' },
   { href: '#faq', id: 'faq' },
 ] as const
-
-export const CLAIMS = en.landing.claims
-export const HOW_STEPS = en.landing.howSteps
-export const PRIVACY_LINES = en.landing.privacy

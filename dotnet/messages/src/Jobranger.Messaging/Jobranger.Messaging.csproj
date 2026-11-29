@@ -16,7 +16,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\..\..\messages\payload.schema.json" LogicalName="payload.schema.json" />
-    <EmbeddedResource Include="..\..\..\..\messages\unicode\idna-hosts-16.0.0.json" LogicalName="idna-hosts.json" />
   </ItemGroup>
 
 </Project>

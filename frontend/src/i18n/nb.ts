@@ -3,40 +3,6 @@ import { pluralFor } from '@/i18n/pluralFor'
 
 const plural = pluralFor('nb')
 
-interface GlossaryTerm {
-  en: string
-  nb: string
-  rejected: readonly string[]
-}
-
-export const GLOSSARY = {
-  ad: { en: 'ad', nb: 'annonse', rejected: ['stillingsannonse', 'utlysning'] },
-  match: { en: 'match', nb: 'treff', rejected: ['match', 'matcher', 'samsvar'] },
-  fit: { en: 'fit', nb: 'passer', rejected: ['egnet'] },
-  application: { en: 'application', nb: 'søknad', rejected: ['jobbsøknad'] },
-  deadline: { en: 'deadline', nb: 'frist', rejected: ['søknadsfrist', 'tidsfrist'] },
-  run: { en: 'run', nb: 'kjøring', rejected: ['økt', 'gjennomkjøring'] },
-  check: { en: 'check (by AI)', nb: 'sjekk', rejected: ['analysere', 'analyse'] },
-  machine: { en: 'machine', nb: 'maskin', rejected: ['datamaskin', 'pc'] },
-  pair: { en: 'pair', nb: 'koble til', rejected: ['pare', 'paring', 'sammenkobling'] },
-  settings: { en: 'settings', nb: 'innstillinger', rejected: ['preferanser', 'konfigurasjon'] },
-  limit: { en: 'limit', nb: 'grense', rejected: ['begrensning', 'tak'] },
-  source: { en: 'source', nb: 'kilde', rejected: ['datakilde'] },
-  hidden: { en: 'hidden', nb: 'skjult', rejected: ['gjemt'] },
-  closed: { en: 'closed', nb: 'avsluttet', rejected: ['lukket', 'stengt'] },
-  guidance: { en: 'guidance', nb: 'instrukser', rejected: ['veiledning', 'prompt'] },
-  key: { en: 'API key', nb: 'nøkkel', rejected: ['passord'] },
-  provider: { en: 'provider', nb: 'leverandør', rejected: ['tilbyder'] },
-  usage: { en: 'usage', nb: 'bruk', rejected: ['forbruk'] },
-  email: { en: 'email', nb: 'e-post', rejected: ['epost', 'mail'] },
-  website: { en: 'website', nb: 'nettside', rejected: ['nettstedet', 'websiden'] },
-  commandLine: { en: 'command line', nb: 'kommandolinje', rejected: ['terminalverktøy'] },
-  note: { en: 'note', nb: 'notat', rejected: ['merknad', 'kommentar'] },
-  undo: { en: 'undo', nb: 'angre', rejected: ['omgjør'] },
-  remove: { en: 'remove', nb: 'fjern', rejected: ['slett'] },
-  relay: { en: 'relay', nb: 'mellomtjener', rejected: ['relé', 'relay'] },
-} as const satisfies Record<string, GlossaryTerm>
-
 export const nb: Messages = {
   common: {
     cancel: 'Avbryt',

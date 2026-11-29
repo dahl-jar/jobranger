@@ -25,7 +25,6 @@ VERSION = "golden-version"
 OUTDATED_VERSION = "old-version"
 AT = "2026-10-09T10:00:00+00:00"
 LATER = "2026-10-10T10:00:00.250000+00:00"
-CLOSED_AS_OF = "2026-10-20"
 USAGE_SINCE = "2026-01-01"
 SPEND_START = "2026-10-01"
 SPEND_END = "2026-11-01"
@@ -242,20 +241,6 @@ def dump(store: Store, db_path: Path) -> dict[str, object]:
             ad_id: sorted(actions)
             for ad_id, actions in sorted(store.ad_actions().items())
         },
-        "closed_as_of": CLOSED_AS_OF,
-        "closed": [
-            {
-                "id": item.ad.id,
-                "closed_on": item.closed_on,
-                "why": item.why,
-                "you": item.you,
-            }
-            for item in store.closed_ads(CLOSED_AS_OF)
-        ],
-        "applications": [
-            dataclasses.asdict(application)
-            for application in store.applications(include_removed=True)
-        ],
         "runs": [dataclasses.asdict(run) for run in store.runs(RUN_LIMIT)],
         "usage_since": USAGE_SINCE,
         "usage_days": [

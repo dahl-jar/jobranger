@@ -30,7 +30,7 @@ const INCOMING_FIELDS: Record<IncomingHello['t'], Record<string, number>> = {
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
 
-export class HelloError extends Error {
+class HelloError extends Error {
   constructor(message: string) {
     super(`hello step rejected: ${message}`)
     this.name = 'HelloError'

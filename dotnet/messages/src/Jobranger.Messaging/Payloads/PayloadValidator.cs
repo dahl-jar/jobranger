@@ -18,9 +18,6 @@ internal static class PayloadValidator {
         }
     }
 
-    public static bool IsValid(string definition, string text) =>
-        Find(JsonSerializer.SerializeToElement(text, MessagesJsonContext.Default.String), definition) is null;
-
     private static SchemaFailure? Find(JsonElement instance, string definition) {
         SchemaFailure? oversize = LengthLimits.Find(instance, PayloadSchema.DefinitionNodes[definition]!.AsObject(), ContractException.RootPath);
         if (oversize is not null) {

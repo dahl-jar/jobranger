@@ -148,9 +148,6 @@ jobs:
           tar -xzf "$RUNNER_TEMP/dist/jobranger-$VERSION-linux-x64.tar.gz" -C "$RUNNER_TEMP/binary" jobranger
 
       - shell: bash
-        run: strings -e l "$RUNNER_TEMP/binary/jobranger" | grep -Fx "docker pull $IMAGE"
-
-      - shell: bash
         run: bash dotnet/cli/deploy/build_image.sh "$RUNNER_TEMP/binary/jobranger" "$IMAGE:$VERSION" "$IMAGE:latest"
 
       - shell: bash

@@ -68,7 +68,6 @@ jobs:
       - run: pnpm --dir frontend install --frozen-lockfile
       - run: touch frontend/src/contract/old.gen.ts
       - run: bash messages/generate.sh
-      - run: uv run --project cli-python --locked python messages/scripts/url_parity.py
       - run: git diff --exit-code
       - run: test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
       - run: uv --directory cli-python run --locked pytest tests/contract

@@ -67,20 +67,12 @@ def config_path() -> Path:
     return config_dir() / "config.yaml"
 
 
-def profile_path() -> Path:
-    return config_dir() / "profile.yaml"
-
-
 def db_path() -> Path:
     return data_dir() / "jobranger.db"
 
 
 def run_lock_path() -> Path:
     return state_dir() / "run.lock"
-
-
-def log_dir() -> Path:
-    return state_dir() / "logs"
 
 
 def write_private(path: Path, text: str) -> None:

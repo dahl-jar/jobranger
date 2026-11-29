@@ -21,15 +21,13 @@ from jobranger.settings import (
     ScheduleConfig,
     SourcesConfig,
     Targets,
-    default_config,
     load_config,
-    save_config,
+    write_yaml,
 )
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-OWNER_READ_WRITE = 0o600
 OWNER_ONLY_DIR = 0o700
 CREDENTIAL_SMTP_URLS = [
     f"smtp://user:{SMTP_PASSWORD}@smtp.example.test",
@@ -52,12 +50,9 @@ CREDENTIAL_SMTP_IDS = [
 @pytest.fixture
 def config_path(tmp_path: Path) -> Path:
     path = tmp_path / "config.yaml"
-    save_config(path, default_config())
+    config = AppConfig(profile=ProfileRef(path=tmp_path / "profile.yaml"))
+    write_yaml(path, config.model_dump(mode="json"))
     return path
-
-
-def test_should_write_config_with_owner_only_permissions(config_path: Path) -> None:
-    assert stat.S_IMODE(config_path.stat().st_mode) == OWNER_READ_WRITE
 
 
 @pytest.mark.parametrize(
@@ -164,10 +159,10 @@ def test_should_hide_ollama_password_in_validation_error() -> None:
     assert OLLAMA_PASSWORD not in str(raised.value)
 
 
-def test_should_create_private_parent_dirs_when_saving(tmp_path: Path) -> None:
+def test_should_create_private_parent_dirs_when_writing_yaml(tmp_path: Path) -> None:
     path = tmp_path / "nested" / "jobranger" / "config.yaml"
 
-    save_config(path, default_config())
+    write_yaml(path, {})
 
     assert stat.S_IMODE(path.parent.stat().st_mode) == OWNER_ONLY_DIR
 

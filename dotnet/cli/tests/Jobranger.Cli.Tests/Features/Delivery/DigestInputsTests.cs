@@ -22,11 +22,9 @@ public sealed class DigestInputsTests : IDisposable {
     private readonly TestDatabase db = new();
     private readonly FakeTimeProvider time = AdFixtures.Clock();
     private readonly AdsEntry ads;
-    private readonly AdStore store;
 
     public DigestInputsTests() {
         ads = new AdsEntry(db.Connection, time);
-        store = new AdStore(db.Connection, time);
     }
 
     public void Dispose() => db.Dispose();
@@ -35,7 +33,7 @@ public sealed class DigestInputsTests : IDisposable {
     public void ShouldKeepShownAnywayAd_WhenRulesWouldHideIt() {
         Ad ad = DeliveryFixtures.Stored(
             ads, RunFixtures.Pending(1, twinTitle, twinCompany), DeliveryFixtures.Classification with { IsProgrammingJob = false });
-        store.MarkAd(ad.Id, AdAction.ShowAnyway, time.GetUtcNow());
+        AdActionRows.Add(db.Connection, ad.Id, AdActionRows.ShowAnyway);
 
         DigestInput input = Input(DeliveryFixtures.Result(ad));
 

@@ -25,7 +25,7 @@ uv run python scripts/record_matching_replies.py claude -p --model claude-sonnet
 
 CV extraction parses PDF and DOCX files in a child process (`python -I -m jobranger.cv_worker`). The mutation run only sees code that runs inside pytest, so `tests/test_cv_worker.py` calls the worker logic in-process. `tests/test_cv.py` covers the child process path, with the stand-in workers in `tests/fake_cv_workers.py`.
 
-`tests/fixtures/cv/cv_user.pdf` is built from `cv_user.typ`. `cv_user_scan.pdf` is page 1 of it as a 40 ppi image with no text layer.
+`tests/fixtures/cv/cv_user.pdf` is built from `cv_user.typ`.
 
 ```bash
 typst compile tests/fixtures/cv/cv_user.typ tests/fixtures/cv/cv_user.pdf
