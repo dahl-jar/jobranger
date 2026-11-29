@@ -47,10 +47,6 @@ internal interface IAdStore {
 
     long CountOutdated(string version);
 
-    void MarkAd(string adId, AdAction action, DateTimeOffset at, string? cvName = null);
-
-    void UnmarkAd(string adId, AdAction action, DateTimeOffset at);
-
     IReadOnlyDictionary<string, IReadOnlySet<AdAction>> Actions();
 
     IReadOnlySet<string> ShownAnyway();
@@ -67,8 +63,6 @@ internal interface IAdStore {
         IReadOnlyCollection<string> categoryIds, IReadOnlyCollection<string> recentIds, DateTimeOffset? windowStart);
 
     int ClosePastDeadline(DateOnly asOf);
-
-    IReadOnlyList<ClosedAd> Closed(DateOnly asOf, int keepDays = AdStore.ClosedKeepDays);
 
     long ClosedSince(string since);
 }

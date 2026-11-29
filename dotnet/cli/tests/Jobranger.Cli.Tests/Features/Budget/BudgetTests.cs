@@ -113,24 +113,6 @@ public sealed class BudgetTests : IDisposable {
     }
 
     [Theory]
-    [MemberData(nameof(Affordable), MemberType = typeof(BudgetGolden))]
-    public void ShouldEqualGolden_WhenCountingAffordableAds(decimal spent, decimal limit, decimal perAd, int count) {
-        Spend(today, (double)spent);
-
-        int? affordable = budget.AffordableCount(Config(limit), Prices, today, perAd);
-
-        Assert.Equal(count, affordable);
-    }
-
-    [Fact]
-    public void ShouldRejectPerAdCost_WhenNegative() {
-        ArgumentOutOfRangeException refused = Assert.Throws<ArgumentOutOfRangeException>(
-            () => budget.AffordableCount(Config(0.10m), Prices, today, -1m));
-
-        Assert.StartsWith("per_ad_usd must be between", refused.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
     [MemberData(nameof(AdCosts))]
     public void ShouldEqualGolden_WhenEstimatingAdCost(bool batch, decimal expected) {
         decimal estimate = budget.EstimateAdCost(Prices, batch, today);

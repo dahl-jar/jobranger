@@ -132,10 +132,6 @@ def role_list() -> list[tuple[RoleId, str]]:
     return [(role, entry.label) for role, entry in load_catalogue().roles.items()]
 
 
-def default_employer_feeds() -> tuple[EmployerFeed, ...]:
-    return load_catalogue().employers
-
-
 def _union[T](groups: Iterable[tuple[T, ...]]) -> tuple[T, ...]:
     seen: dict[T, None] = {}
     for group in groups:

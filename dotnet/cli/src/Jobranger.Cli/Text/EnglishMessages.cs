@@ -121,9 +121,6 @@ internal sealed class EnglishMessages : IMessages {
 
     public string ConfigRunTimesTooClose(int hours) => $"are less than {hours} hours apart";
 
-    public string UpdateAvailable(string latest, string current, string command) =>
-        $"jobranger {latest} is out (you have {current}). Upgrade: {command}";
-
     public string RunDescription => "Read the job sources, check new ads and send the results.";
 
     public string RunReading(string sources) => $"Reading {sources}...";

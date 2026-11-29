@@ -3,8 +3,7 @@ LABEL org.opencontainers.image.source=https://github.com/dahl-jar/jobranger
 ENV HOME=/home/app \
     XDG_STATE_HOME=/home/app/.local/state \
     DOTNET_BUNDLE_EXTRACT_BASE_DIR=/home/app/.local/state/jobranger/bundle \
-    JOBRANGER_SECRET_STORE=file \
-    JOBRANGER_INSTALL_METHOD=docker
+    JOBRANGER_SECRET_STORE=file
 COPY --chown=$APP_UID:$APP_UID home/ /home/app/
 COPY jobranger /usr/local/bin/jobranger
 USER $APP_UID

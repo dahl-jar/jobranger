@@ -26,18 +26,6 @@ internal static class BudgetGolden {
 
     public static decimal RecheckUsd { get; } = root.GetProperty("recheck").GetProperty("cost_usd").GetDecimal();
 
-    public static TheoryData<decimal, decimal, decimal, int> Affordable() {
-        TheoryData<decimal, decimal, decimal, int> rows = [];
-        foreach (JsonElement row in root.GetProperty("affordable").EnumerateArray()) {
-            rows.Add(
-                row.GetProperty("spent_usd").GetDecimal(),
-                row.GetProperty("limit_usd").GetDecimal(),
-                row.GetProperty("per_ad_usd").GetDecimal(),
-                row.GetProperty("count").GetInt32());
-        }
-        return rows;
-    }
-
     private static ModelPrices ReadPrices(JsonElement prices) => new(
         prices.GetProperty("input").GetDecimal(),
         prices.GetProperty("output").GetDecimal(),

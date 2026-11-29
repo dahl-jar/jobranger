@@ -116,14 +116,14 @@ public sealed class ReportCommandTests : IDisposable {
         string version = SaveConfig();
         AddAd(strongAd, juniorLabel, Fit.Strong, scenario == oldVersionCase ? AdFixtures.OutdatedVersion : version);
         StartRun();
-        WithStore(store => {
+        WithStore((store, connection) => {
             store.MarkReported([strongAd.Id], scenario == earlierRunCase ? AdFixtures.Now.AddDays(-1) : AdFixtures.Now.AddMinutes(1));
             if (scenario == closedCase) {
                 store.SetActive(strongAd.Id, false);
             }
 
             if (scenario == appliedCase) {
-                store.MarkAd(strongAd.Id, AdAction.Applied, AdFixtures.Now.AddMinutes(1));
+                AdActionRows.Add(connection, strongAd.Id, AdActionRows.Applied);
             }
         });
 
@@ -195,9 +195,9 @@ public sealed class ReportCommandTests : IDisposable {
         new AdsEntry(connection, clock).SetClassification(ad.Id, classification, version);
     }
 
-    private void WithStore(Action<AdStore> change) {
+    private void WithStore(Action<AdStore, SqliteConnection> change) {
         using SqliteConnection connection = Database.Open(paths.DbPath(), NullLogger.Instance);
-        change(new AdStore(connection, clock));
+        change(new AdStore(connection, clock), connection);
     }
 
     private void StartRun() {

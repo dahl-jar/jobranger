@@ -11,8 +11,6 @@ internal static class DigestFixtures {
 
     public static readonly IMessages English = new EnglishMessages();
 
-    public static readonly IMessages Norwegian = new NorwegianMessages();
-
     public static readonly DigestCard Card = DigestCases.Card;
 
     public static readonly DigestInput Input = new() {

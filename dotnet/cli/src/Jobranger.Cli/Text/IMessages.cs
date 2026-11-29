@@ -91,8 +91,6 @@ internal interface IMessages {
 
     string ConfigTooMany(int limit);
 
-    string UpdateAvailable(string latest, string current, string command);
-
     string RunDescription { get; }
 
     string RunReading(string sources);

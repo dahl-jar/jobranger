@@ -8,7 +8,7 @@ from email.errors import HeaderParseError
 from email.headerregistry import Address
 from email.message import EmailMessage
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal, Self
+from typing import Annotated, Literal, Self
 from urllib.parse import SplitResult, urlsplit
 
 import httpx
@@ -22,7 +22,6 @@ from pydantic import (
     model_validator,
 )
 from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from jobranger import paths
 from jobranger.catalogue import (
@@ -30,13 +29,9 @@ from jobranger.catalogue import (
     Level,
     RoleId,
     YearBand,
-    default_employer_feeds,
 )
 from jobranger.providers.base import ProviderName
 from jobranger.providers.urls import ollama_root
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
 
 DEFAULT_LEVELS: frozenset[Level] = frozenset({"junior", "mid", "none"})
 DEFAULT_YEARS: frozenset[YearBand] = frozenset({"0-1", "1-3"})
@@ -254,25 +249,12 @@ class AppConfig(BaseModel):
     notify: NotifyConfig = NotifyConfig()
 
 
-def default_config() -> AppConfig:
-    return AppConfig(
-        profile=ProfileRef(path=paths.profile_path()),
-        sources=SourcesConfig(employer_feeds=default_employer_feeds()),
-    )
-
-
 def load_config(path: Path) -> AppConfig:
     data = read_yaml(path)
     try:
         return AppConfig.model_validate(data)
     except ValidationError as error:
         raise ConfigInvalidError(path, validation_errors(error)) from None
-
-
-def save_config(path: Path, config: AppConfig) -> None:
-    node = _load_node(path)
-    _merge_into(node, config.model_dump(mode="json"))
-    write_yaml(path, node)
 
 
 def read_yaml(path: Path) -> object:
@@ -294,45 +276,6 @@ def validation_errors(error: ValidationError) -> list[str]:
         f"{LOCATION_SEPARATOR.join(str(part) for part in item['loc'])}: {item['msg']}"
         for item in error.errors()
     ]
-
-
-def _load_node(path: Path) -> CommentedMap:
-    try:
-        loaded = read_yaml(path)
-    except ConfigMissingError:
-        return CommentedMap()
-    return loaded if isinstance(loaded, CommentedMap) else CommentedMap()
-
-
-def _merge_into(node: CommentedMap, data: Mapping[str, object]) -> None:
-    for key in [key for key in node if key not in data]:
-        del node[key]
-    for key, value in data.items():
-        current = node.get(key)
-        if isinstance(value, dict):
-            if not isinstance(current, CommentedMap):
-                current = CommentedMap()
-                node[key] = current
-            _merge_into(current, value)
-        elif isinstance(value, list):
-            node[key] = _sequence(value)
-        elif key not in node or current != value:
-            node[key] = value
-
-
-def _sequence(values: list[object]) -> CommentedSeq:
-    items: list[object] = []
-    for value in values:
-        if isinstance(value, dict):
-            mapping = CommentedMap()
-            _merge_into(mapping, value)
-            items.append(mapping)
-        else:
-            items.append(value)
-    sequence = CommentedSeq(items)
-    if not any(isinstance(item, CommentedMap) for item in items):
-        sequence.fa.set_flow_style()
-    return sequence
 
 
 def is_ollama_url(url: str) -> bool:

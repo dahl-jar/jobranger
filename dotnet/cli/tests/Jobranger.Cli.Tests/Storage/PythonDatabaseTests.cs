@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using Jobranger.Cli.Features.Ads;
-using Jobranger.Cli.Features.Applications;
 using Jobranger.Cli.Features.Budget;
 using Jobranger.Cli.Features.Runs;
 using Jobranger.Cli.Storage;
@@ -10,7 +9,6 @@ using Jobranger.Cli.Tests.Mocks;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using ApplicationsEntry = Jobranger.Cli.Features.Applications.Applications;
 
 namespace Jobranger.Cli.Tests.Storage;
 
@@ -59,38 +57,6 @@ public sealed class PythonDatabaseTests : IDisposable {
             item => item.Key, item => string.Join('|', item.Value.Select(ActionName).Order(StringComparer.Ordinal)));
 
         Assert.Equal(expected, read);
-    }
-
-    [Fact]
-    public void ShouldReadEveryClosedAd_WhenDatabaseCameFromPythonCli() {
-        DateOnly asOf = Day(Golden("closed_as_of"));
-
-        IReadOnlyList<ClosedAd> closed = ads.Closed(asOf);
-
-        Assert.Equal(Rows("closed"), closed.Select(item => Fields(
-            ("id", item.Ad.Id),
-            ("closed_on", item.ClosedOn),
-            ("why", Snake(item.Reason.ToString())),
-            ("you", item.Action is AdAction action ? ActionName(action) : null))));
-    }
-
-    [Fact]
-    public void ShouldReadEveryApplication_WhenDatabaseCameFromPythonCli() {
-        IReadOnlyList<Application> read = new ApplicationsEntry(connection).List(includeRemoved: true);
-
-        Assert.Equal(Rows("applications"), read.Select(application => Fields(
-            ("id", application.Id),
-            ("ad_id", application.AdId),
-            ("company", application.Company),
-            ("role", application.Role),
-            ("place", application.Place),
-            ("deadline", application.Deadline),
-            ("status", Snake(application.Status.ToString())),
-            ("note", application.Note),
-            ("applied_at", application.AppliedAt),
-            ("cv_name", application.CvName),
-            ("removed_at", application.RemovedAt),
-            ("events", application.Events.Select(item => GoldenJson.Object(("at", item.At), ("text", item.Text)))))));
     }
 
     [Fact]

@@ -11,32 +11,6 @@
     "single": 0.026866,
     "batch": 0.068685
   },
-  "affordable": [
-    {
-      "spent_usd": 0.04,
-      "limit_usd": 0.21632,
-      "per_ad_usd": 0.02,
-      "count": 2
-    },
-    {
-      "spent_usd": 0.0,
-      "limit_usd": 0.116323,
-      "per_ad_usd": 0.0,
-      "count": 2
-    },
-    {
-      "spent_usd": 0.0,
-      "limit_usd": 0.116324,
-      "per_ad_usd": 1.4e-06,
-      "count": 1
-    },
-    {
-      "spent_usd": 0.3,
-      "limit_usd": 0.1,
-      "per_ad_usd": 0.02,
-      "count": 0
-    }
-  ],
   "recheck": {
     "prices": {
       "input": 1.0,

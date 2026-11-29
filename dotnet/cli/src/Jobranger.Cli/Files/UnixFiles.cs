@@ -11,10 +11,8 @@ internal static partial class UnixFiles {
     private const int failed = -1;
     private const int fileStatusSize = 256;
     private const int modeOffset = 4;
-    private const int ownerOffset = 8;
     private const int fileTypeMask = 0xF000;
     private const int regularFile = 0x8000;
-    private const int directoryFile = 0x4000;
     private const int readWrite = 0x2;
     private const int writeOnly = 0x1;
     private const int linuxAppend = 0x400;
@@ -84,16 +82,7 @@ internal static partial class UnixFiles {
 
     public static bool CanExecute(string path) => NativeAccess(path, runtimeExecuteAccess) != failed;
 
-    public static uint EffectiveUserId() => GetEffectiveUserId();
-
     public static bool CanWriteInto(string dir) => NativeAccess(dir, runtimeWriteAccess | runtimeExecuteAccess) != failed;
-
-    public static bool IsOwnDirectory(string path, uint userId) {
-        Span<byte> status = stackalloc byte[fileStatusSize];
-        return LinkStatus(path, status) != failed
-            && (MemoryMarshal.Read<int>(status[modeOffset..]) & fileTypeMask) == directoryFile
-            && MemoryMarshal.Read<uint>(status[ownerOffset..]) == userId;
-    }
 
     public static void Terminate(int processId) =>
         _ = LinuxKill(processId, terminateSignal);
@@ -164,9 +153,6 @@ internal static partial class UnixFiles {
 
     [LibraryImport(runtimeNative, EntryPoint = "SystemNative_Access", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int NativeAccess(string path, int mode);
-
-    [LibraryImport(runtimeNative, EntryPoint = "SystemNative_GetEUid")]
-    private static partial uint GetEffectiveUserId();
 
     [LibraryImport(runtimeNative, EntryPoint = "SystemNative_FStat")]
     private static partial int FileStatus(SafeFileHandle handle, Span<byte> status);

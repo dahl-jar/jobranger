@@ -5,7 +5,7 @@ import type { UnpairReason } from '@/services/relayConnection/connectionStore'
 import type { Payload, Status } from '@/contract/payload.gen'
 import { reduceRun, type RunView, settleRun } from '@/helpers/runProgressView'
 
-export interface RouteDeps {
+interface RouteDeps {
   commands: Pick<CommandTracker, 'settle'>
   onUnpaired(reason: Exclude<UnpairReason, 'ticket'>): void
 }

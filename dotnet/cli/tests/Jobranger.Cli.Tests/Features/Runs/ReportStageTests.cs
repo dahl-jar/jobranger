@@ -69,7 +69,7 @@ public sealed class ReportStageTests : IDisposable {
         MatchedAt("finn:2", Now.AddDays(-8));
         Classified(Pending(3, "Shown anyway", "Org Three AS"));
         MatchedAt("finn:3", Now.AddDays(-8));
-        store.MarkAd("finn:3", AdAction.ShowAnyway, Now);
+        AdActionRows.Add(db.Connection, "finn:3", AdActionRows.ShowAnyway);
         Classified(Pending(4, "Published long ago", "Org Four AS") with {
             Published = StoredTime.Format(Today.AddDays(-91)) + "T00:00:00+00:00",
         });

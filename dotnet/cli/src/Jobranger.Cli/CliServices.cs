@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Runtime.Versioning;
 using Jobranger.Cli.Config;
-using Jobranger.Cli.Features.Updates;
 using Jobranger.Cli.Files;
 using Jobranger.Cli.Logging;
 using Jobranger.Cli.Text;
@@ -14,8 +13,7 @@ internal sealed class CliServices(
     IAnsiConsole console,
     IAnsiConsole errorConsole,
     IMessages messages,
-    ILoggerProvider logs,
-    Updates updates) {
+    ILoggerProvider logs) {
     public IAnsiConsole Console { get; } = console;
 
     public IAnsiConsole ErrorConsole { get; } = errorConsole;
@@ -24,8 +22,6 @@ internal sealed class CliServices(
 
     public ILoggerProvider Logs { get; } = logs;
 
-    public Updates Updates { get; } = updates;
-
     [UnsupportedOSPlatform("windows")]
     public static CliServices Create(
         TimeProvider time, IAnsiConsole console, IAnsiConsole errorConsole, IDictionary environment) {
@@ -33,15 +29,7 @@ internal sealed class CliServices(
         IMessages messages = Text.Messages.For(ConfigFile.ReadLanguage(paths.ConfigPath()), environment);
         JsonLoggerProvider logs = new(new JsonLogWriter(paths.LogDir()), time);
         PruneLogs(paths.LogDir(), time, logs);
-        Updates updates = new(
-            errorConsole,
-            messages,
-            environment,
-            paths.VersionCheckPath(),
-            AppVersion.Text,
-            time,
-            () => new SocketsHttpHandler());
-        return new(console, errorConsole, messages, logs, updates);
+        return new(console, errorConsole, messages, logs);
     }
 
     [UnsupportedOSPlatform("windows")]

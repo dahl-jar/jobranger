@@ -74,10 +74,10 @@ public sealed class AdsTests : IDisposable {
         ads.MarkReported(["finn:1"], Now);
         store.SetApplyStatus("finn:2", "expired", Now);
         store.SetActive("finn:3", active: false);
-        store.MarkAd("finn:7", AdAction.ShowAnyway, Now);
-        store.MarkAd("finn:8", AdAction.Applied, Now);
-        store.MarkAd("finn:9", AdAction.Skipped, Now);
-        store.MarkAd("finn:10", AdAction.NotForMe, Now);
+        AdActionRows.Add(db.Connection, "finn:7", AdActionRows.ShowAnyway);
+        AdActionRows.Add(db.Connection, "finn:8", AdActionRows.Applied);
+        AdActionRows.Add(db.Connection, "finn:9", AdActionRows.Skipped);
+        AdActionRows.Add(db.Connection, "finn:10", AdActionRows.NotForMe);
 
         IReadOnlyList<Ad> reportable = ads.Reportable(Today, ad => !ad.RequiresMaster);
 

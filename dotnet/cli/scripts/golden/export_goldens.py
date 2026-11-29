@@ -114,7 +114,7 @@ def write_source(tree: str, store_tree: str) -> None:
     outputs = sorted(
         str(path.relative_to(TESTS))
         for path in (*GOLDEN.rglob("*"), *LINK_KEYS.rglob("*"), STORE_DB)
-        if path.is_file() and path != SOURCE and "Embeddings" not in path.parts
+        if path.is_file() and path != SOURCE
     )
     lines = [
         f"{PYTHON_CLI} tree {tree}",

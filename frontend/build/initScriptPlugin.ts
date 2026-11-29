@@ -3,7 +3,7 @@ import { build, type Plugin, type Rollup } from 'vite'
 const SCRIPT_EXTENSION = '.js'
 const IIFE_NAME = 'jobrangerInitScript'
 
-export async function bundleInitScript(entry: string, fileName: string): Promise<string> {
+async function bundleInitScript(entry: string, fileName: string): Promise<string> {
   const result = await build({
     configFile: false,
     publicDir: false,

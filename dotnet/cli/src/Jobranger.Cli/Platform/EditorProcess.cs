@@ -54,9 +54,17 @@ internal sealed class EditorProcess(IDictionary environment, int terminal) : IEd
     private void Stop(Process process, byte[]? settings) {
         UnixFiles.Terminate(process.Id);
         process.WaitForExit(stopGrace);
-        ChildProcessRunner.KillTree(process);
+        KillTree(process);
         if (settings is not null && !UnixFiles.IsBackground(terminal)) {
             UnixFiles.WriteTerminalSettings(terminal, settings);
+        }
+    }
+
+    private static void KillTree(Process process) {
+        try {
+            process.Kill(entireProcessTree: true);
+        } catch (Exception error) when (error is InvalidOperationException or Win32Exception) {
+            return;
         }
     }
 

@@ -1,33 +1,10 @@
-const PREFERS_LIGHT_QUERY = '(prefers-color-scheme: light)'
-
-const lists = new Set<FakeMediaQueryList>()
-let prefersLight = false
-
 class FakeMediaQueryList extends EventTarget {
-  readonly media: string
-
-  constructor(media: string) {
-    super()
-    this.media = media
-  }
-
-  get matches(): boolean {
-    return this.media === PREFERS_LIGHT_QUERY && prefersLight
-  }
+  readonly matches = false
 }
 
 export function installMatchMedia(): void {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
-    value: (media: string) => {
-      const list = new FakeMediaQueryList(media)
-      lists.add(list)
-      return list
-    },
+    value: () => new FakeMediaQueryList(),
   })
-}
-
-export function resetMatchMedia(): void {
-  prefersLight = false
-  lists.clear()
 }

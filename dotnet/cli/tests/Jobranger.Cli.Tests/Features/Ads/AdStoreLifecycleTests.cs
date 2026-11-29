@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using Jobranger.Cli.Features.Ads;
+using Jobranger.Cli.Storage;
 using Jobranger.Cli.Tests.Mocks;
 using Microsoft.Extensions.Time.Testing;
 using static Jobranger.Cli.Tests.Mocks.AdFixtures;
@@ -52,14 +53,12 @@ public sealed class AdStoreLifecycleTests : IDisposable {
     public void ShouldClearClosedTime_WhenAdReturns() {
         store.Upsert(Primary);
         store.SyncSourceActive("finn", none);
-        ClosedAd removed = store.Closed(Today).Single();
-        Assert.Equal((Primary.Id, ClosedReason.Removed, "2026-10-09"), (removed.Ad.Id, removed.Reason, removed.ClosedOn));
+        long closedBefore = store.ClosedSince(StoredTime.Format(Now));
 
         store.SyncSourceActive("finn", [Primary.Id]);
 
-        IReadOnlyList<ClosedAd> closed = store.Closed(Today);
         Ad reopened = store.Active().Single();
-        Assert.Equal((0, null), (closed.Count, reopened.ClosedAt));
+        Assert.Equal((1L, null), (closedBefore, reopened.ClosedAt));
     }
 
     private List<string> ActiveIds() => [.. store.Active().Select(ad => ad.Id)];

@@ -133,9 +133,6 @@ internal sealed class NorwegianMessages : IMessages {
 
     public string ConfigRunTimesTooClose(int hours) => $"ligger mindre enn {hours} timer fra hverandre";
 
-    public string UpdateAvailable(string latest, string current, string command) =>
-        $"jobranger {latest} er ute (du har {current}). Oppgrader: {command}";
-
     public string RunDescription => "Les jobbkildene, sjekk nye annonser og send resultatene.";
 
     public string RunReading(string sources) => $"Leser {sources}...";

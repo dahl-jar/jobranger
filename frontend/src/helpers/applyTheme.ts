@@ -1,7 +1,7 @@
 export type ThemeChoice = 'light' | 'system' | 'dark'
 type ResolvedTheme = 'light' | 'dark'
 
-export const THEME_STORAGE_KEY = 'jobranger.theme'
+const THEME_STORAGE_KEY = 'jobranger.theme'
 const PREFERS_LIGHT_QUERY = '(prefers-color-scheme: light)'
 
 const DEFAULT_THEME: ThemeChoice = 'dark'
@@ -20,7 +20,7 @@ export function readStoredTheme(): ThemeChoice {
   }
 }
 
-export function resolveTheme(choice: ThemeChoice, prefersLight: boolean): ResolvedTheme {
+function resolveTheme(choice: ThemeChoice, prefersLight: boolean): ResolvedTheme {
   if (choice !== 'system') return choice
   return prefersLight ? 'light' : 'dark'
 }
