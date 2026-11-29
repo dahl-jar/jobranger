@@ -128,14 +128,14 @@ internal sealed partial class AdStore(SqliteConnection connection, TimeProvider 
             ("$status", status), ("$at", StoredTime.Format(checkedAt)), ("$id", adId));
 
     public IReadOnlyList<Ad> PendingApplyUrl(string source, int limit, Targets targets) =>
-        Select(null, TargetFiltered(pendingApplyUrlWhere, targets), newestFirst, limit,
+        Select(TargetFiltered(pendingApplyUrlWhere, targets), newestFirst, limit,
             ("$source", source),
             ("$attempts", DescriptionMaxAttempts),
             ("$target_labels", TargetLabels(targets)),
             ("$target_roles", TargetRoles(targets)));
 
     public IReadOnlyList<Ad> PendingApplyCheck(DateOnly asOf, DateTimeOffset recheckBefore, int limit, Targets targets) =>
-        Select(null, TargetFiltered(pendingApplyCheckWhere, targets), uncheckedFirst, limit,
+        Select(TargetFiltered(pendingApplyCheckWhere, targets), uncheckedFirst, limit,
             ("$as_of", StoredTime.Format(asOf)),
             ("$recheck_before", StoredTime.Format(recheckBefore)),
             ("$target_labels", TargetLabels(targets)),
@@ -233,17 +233,16 @@ internal sealed partial class AdStore(SqliteConnection connection, TimeProvider 
     };
 
     private List<Ad> Select(string where, params ReadOnlySpan<(string Name, object? Value)> values) =>
-        Select(null, where, idOrdering, null, values);
+        Select(where, idOrdering, null, values);
 
     private List<Ad> Select(
-        SqliteTransaction? transaction,
         string where,
         string ordering,
         int? limit,
         params ReadOnlySpan<(string Name, object? Value)> values) {
         string limitClause = limit is null ? "" : " LIMIT $limit";
         (string Name, object? Value)[] parameters = limit is int count ? [.. values, ("$limit", count)] : [.. values];
-        return SqlCommands.Query(connection, transaction,
+        return SqlCommands.Query(connection, null,
             "SELECT " + adColumns + " FROM ads WHERE " + where + " ORDER BY " + ordering + limitClause, ReadAd, parameters);
     }
 

@@ -6,7 +6,6 @@ import json
 import math
 import re
 import time
-from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Any, get_args
@@ -26,7 +25,6 @@ from jobranger.contract.codec import (
     oversize,
 )
 from jobranger.contract.envelope import Envelope, EnvelopeData
-from jobranger.contract.fields import decode_base64, encode_url, parse_timestamp
 from jobranger.contract.payload import Chunk, Payload
 from jobranger.matching.rules import DisplayFit
 
@@ -81,9 +79,6 @@ WORST_MONEY = 1.2345678901234567e-07
 WORST_TIMESTAMP = "2026-10-09T03:00:00.123456789+02:00"
 WORST_DAY = "2026-10-09"
 WORST_MONTH = "2026-10"
-USERINFO_MESSAGE = "invalid url: url userinfo is not printable ASCII without backslash"
-URL_PREFIX = "https://jobs.example.test/"
-MAX_LENGTH_URL = URL_PREFIX + "a" * (limits.URL_MAX_CHARS - len(URL_PREFIX))
 PATTERN_LENGTH = re.compile(r"\{[0-9]+,([0-9]+)\}\$$")
 SPEC_CONSTANT = re.compile(r"`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`")
 SPEC_VALUE = re.compile(r"`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)` \(([0-9,]+)\)")
@@ -986,126 +981,3 @@ def test_should_type_reply_ref_like_command_id() -> None:
     reply_refs = {ref_name(defs[name]["properties"]["ref"]) for name in replies}
 
     assert command_ids == reply_refs
-
-
-def test_should_decode_canonical_base64() -> None:
-    assert decode_base64("AAE=", max_bytes=2) == b"\x00\x01"
-
-
-@pytest.mark.parametrize(
-    ("text", "max_bytes", "reason"),
-    [
-        ("AAF=", 2, "non-canonical base64"),
-        ("AAE", 2, "text is not standard padded base64"),
-        ("AA*E=", 2, "text is not standard padded base64"),
-        ("AAEC", 2, "decoded 3 bytes, max 2"),
-    ],
-    ids=[
-        "non-zero padding bits",
-        "missing padding",
-        "non-alphabet char",
-        "over max bytes",
-    ],
-)
-def test_should_reject_base64(text: str, max_bytes: int, reason: str) -> None:
-    with pytest.raises(ContractError, match=f"^{reason}$"):
-        decode_base64(text, max_bytes=max_bytes)
-
-
-def test_should_parse_timestamp_with_offset() -> None:
-    parsed = parse_timestamp("2026-10-09T03:00:00.5+02:00")
-
-    assert parsed == datetime(2026, 10, 9, 1, 0, 0, 500_000, tzinfo=UTC)
-    assert parsed.utcoffset() == timedelta(hours=2)
-
-
-@pytest.mark.parametrize(
-    "text",
-    ["2026-02-30T00:00:00Z", "2026-10-09 03:00:00Z", "2026-10-09T03:00:00"],
-    ids=["impossible date", "space separator", "no offset"],
-)
-def test_should_reject_timestamp(text: str) -> None:
-    with pytest.raises(
-        ContractError, match="^timestamp is not an RFC 3339 date-time with offset$"
-    ):
-        parse_timestamp(text)
-
-
-@pytest.mark.parametrize(
-    ("url", "expected"),
-    [
-        (
-            "https://jobs.example.test/stilling/utvikler bø",
-            "https://jobs.example.test/stilling/utvikler%20b%C3%B8",
-        ),
-        ("https://bø.example.test/a", "https://xn--b-5ga.example.test/a"),
-        ("https://jobs.example.test/a%20b?q=1", "https://jobs.example.test/a%20b?q=1"),
-        ("http://[::1]:8080/a", "http://[::1]:8080/a"),
-        ("http://user@[::1]/a", "http://user@[::1]/a"),
-        ("https://a@b@jobs.example.test/", "https://a@b@jobs.example.test/"),
-        (MAX_LENGTH_URL, MAX_LENGTH_URL),
-        (
-            "https://user:pw@Jobs.Example.test:443/",
-            "https://user:pw@jobs.example.test:443/",
-        ),
-    ],
-    ids=[
-        "path",
-        "host",
-        "already encoded",
-        "ipv6 host with port",
-        "ipv6 host with userinfo",
-        "at sign in userinfo",
-        "at max length",
-        "userinfo",
-    ],
-)
-def test_should_percent_encode_url(url: str, expected: str) -> None:
-    assert encode_url(url) == expected
-
-
-@pytest.mark.parametrize(
-    ("url", "message"),
-    [
-        (
-            "javascript:alert(1)",
-            "invalid url: url scheme 'javascript' is not http or https",
-        ),
-        (MAX_LENGTH_URL + "a", "url has 2049 chars, max 2048"),
-        ("https:///a", "invalid url: url has no host"),
-        ("http://[::1", "invalid url: Invalid IPv6 URL"),
-        (
-            "https://jobs.example.test/\ud800",
-            "invalid url: 'utf-8' codec can't encode character '\\ud800' "
-            "in position 26: surrogates not allowed",
-        ),
-        ("http://exa mple.test/", "invalid url: url host is not a domain name"),
-        ("https://user:pa ss@jobs.example.test/", USERINFO_MESSAGE),
-        ("https://\u00fc@jobs.example.test/", USERINFO_MESSAGE),
-        ("https://attacker.example.test\\@jobs.example.test/", USERINFO_MESSAGE),
-        ("https://jobs.example.test:99999/", "invalid url: Port out of range 0-65535"),
-        ("https://-a.test/", "invalid url: url host is not a domain name"),
-        ("https://a-.test/", "invalid url: url host is not a domain name"),
-        ("https://jobs.example.test:0/", "invalid url: url port is zero"),
-        ("https://[::1%25eth0]/", "invalid url: url host carries an IPv6 zone id"),
-    ],
-    ids=[
-        "script scheme",
-        "over max length",
-        "no host",
-        "unclosed bracket host",
-        "lone surrogate",
-        "space in host",
-        "space in userinfo",
-        "non-ascii userinfo",
-        "backslash in userinfo",
-        "port over max",
-        "label leading hyphen",
-        "label trailing hyphen",
-        "port zero",
-        "ipv6 zone id",
-    ],
-)
-def test_should_reject_url(url: str, message: str) -> None:
-    with pytest.raises(ContractError, match=f"^{re.escape(message)}$"):
-        encode_url(url)

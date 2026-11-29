@@ -41,13 +41,8 @@ internal sealed partial class AdStore {
         return [.. ads.Where(ad => !IsDismissed(actions, ad.Id) && (shown.Contains(ad.Id) || isReportable(ad)))];
     }
 
-    private static AdAction? YourAction(IReadOnlyDictionary<string, IReadOnlySet<AdAction>> actions, string adId) =>
-        actions.TryGetValue(adId, out IReadOnlySet<AdAction>? marks)
-            ? exclusiveActions.Where(marks.Contains).Cast<AdAction?>().FirstOrDefault()
-            : null;
-
     private static bool IsDismissed(IReadOnlyDictionary<string, IReadOnlySet<AdAction>> actions, string adId) =>
-        YourAction(actions, adId) is not null;
+        actions.TryGetValue(adId, out IReadOnlySet<AdAction>? marks) && exclusiveActions.Any(marks.Contains);
 
     private static HashSet<string> ShownAnyway(IReadOnlyDictionary<string, IReadOnlySet<AdAction>> actions) =>
         actions.Where(pair => pair.Value.Contains(AdAction.ShowAnyway)).Select(pair => pair.Key)
