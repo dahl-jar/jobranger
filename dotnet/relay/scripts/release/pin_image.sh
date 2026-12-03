@@ -35,7 +35,7 @@ write_and_commit() {
     python3 "$version_writer" "$version_file" --name "$service_name" --version "sha-$commit" --digest "$digest"
     files+=("$version_file")
   else
-    echo "version file $version_file not in homelab@prod, skipping"
+    echo "version file $version_file not found, skipping"
   fi
   if git diff --quiet -- "${files[@]}"; then
     echo "image already pinned to sha-$commit, nothing to do"

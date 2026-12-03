@@ -94,11 +94,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ${{ secrets.MANIFESTS_REPO }}
+          ref: prod
           ssh-key: ${{ secrets.MANIFESTS_DEPLOY_KEY }}
-          path: manifests
+          path: manifests-prod
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ secrets.MANIFESTS_REPO }}
+          ref: dev
+          ssh-key: ${{ secrets.MANIFESTS_DEPLOY_KEY }}
+          path: manifests-dev
 
       - shell: bash
-        working-directory: manifests
+        working-directory: manifests-prod
+        env:
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: bash "$GITHUB_WORKSPACE/dotnet/relay/scripts/release/pin_image.sh" "$GITHUB_SHA" "$DIGEST"
+
+      - shell: bash
+        working-directory: manifests-dev
         env:
           DIGEST: ${{ needs.publish.outputs.digest }}
         run: bash "$GITHUB_WORKSPACE/dotnet/relay/scripts/release/pin_image.sh" "$GITHUB_SHA" "$DIGEST"
