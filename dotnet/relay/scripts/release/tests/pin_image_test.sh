@@ -151,7 +151,7 @@ should_skip_version_file_when_missing() {
 
   output="$(run_stubbed "$commit" "$digest")"
 
-  assert_contains "$output" "version file $version_file not in homelab@prod, skipping"
+  assert_contains "$output" "version file $version_file not found, skipping"
   assert_lacks "$(cat calls.log)" "python3"
   assert_contains "$(cat calls.log)" "git commit -m Deploy jobranger-relay sha-$commit -- $pin_file"
   assert_lacks "$(cat calls.log)" "$pin_file $version_file"
