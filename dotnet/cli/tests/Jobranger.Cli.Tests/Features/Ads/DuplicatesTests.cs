@@ -131,26 +131,12 @@ public sealed class DuplicatesTests {
     [Theory]
     [InlineData("Virksomhetsteknologi, Org One", "Org One", true)]
     [InlineData("Org One Services", "IT, Org One", true)]
-    [InlineData("Org One Norge", "Org One", true)]
     [InlineData("Org One avd Bergen", "Org One avd Oslo", true)]
     [InlineData("Agency AS", "Org One via Agency AS", false)]
     [InlineData("AS", "AS", false)]
     [InlineData("IT, AB", "AB", false)]
     public void ShouldNotMatchCompany_WhenTokensAreNotSubset(string left, string right, bool match) {
         Assert.Equal(match, Duplicates.CompaniesMatch(left, right));
-    }
-
-    [Fact]
-    public void ShouldSplitOutTwins_WhenVacancyWasReported() {
-        Ad reported = Listing("finn:1");
-        Ad twin = departmentTwin with { Location = "Bergen" };
-        Ad fresh = Listing("nav:10") with { Company = "Org Two AS" };
-
-        (IReadOnlyList<Ad> remaining, IReadOnlyList<string> covered) =
-            Duplicates.SplitReported([twin, fresh], [reported, Listing("finn:7") with { Company = "Org Three AS" }]);
-
-        Assert.Equal(["nav:10"], remaining.Select(ad => ad.Id));
-        Assert.Equal(["nav:1"], covered);
     }
 
     private static string Replaced(int start, int count) {

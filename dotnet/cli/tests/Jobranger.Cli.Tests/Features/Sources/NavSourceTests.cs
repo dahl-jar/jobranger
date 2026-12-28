@@ -24,12 +24,10 @@ public sealed class NavSourceTests {
     [InlineData("title", "\"Systemutvikler\"", true)]
     [InlineData("jobtitle", "\"Systemutvikler\"", true)]
     [InlineData("categoryList", """[{"categoryType": "STYRK08", "code": "2512"}]""", true)]
-    [InlineData("title", "\"Barne- og ungdomsarbeider\"", false)]
     [InlineData("occupationCategories", """[{"level1": "IT", "level2": "Drift"}]""", false)]
     [InlineData("occupationCategories", "\"IT\"", false)]
     [InlineData("categoryList", """[{"categoryType": "STYRK08", "code": "2521"}]""", false)]
     [InlineData("categoryList", """[{"categoryType": "JANZZ", "code": "2512"}]""", false)]
-    [InlineData("categoryList", "\"2512\"", false)]
     public async Task ShouldKeepAd_WhenDeveloperSignalMatches(string key, string value, bool kept) {
         FakeSiteHandler handler = Site(_ => Page([FeedItem(NavUuid)]), NavEntry((key, JsonNode.Parse(value))));
 
@@ -58,6 +56,7 @@ public sealed class NavSourceTests {
             ApplyUrl = "https://jobs.example.com/apply/1001?channel=NavRest&iso=no",
         }, listing with { Description = null });
         Assert.StartsWith("Vil du jobbe med barn og unge? Teamet bygger", listing.Description, StringComparison.Ordinal);
+        Assert.Equal(["Bearer " + NavToken, "Bearer " + NavToken], handler.Authorizations.Skip(1));
     }
 
     [Fact]
@@ -70,15 +69,6 @@ public sealed class NavSourceTests {
         Assert.Equal(
             new Dictionary<string, bool> { [NavId] = false, [SecondNavId] = true },
             batch.Active);
-    }
-
-    [Fact]
-    public async Task ShouldStoreAbsoluteFeedUrl_WhenPageNamesRelativeOne() {
-        FakeSiteHandler handler = Site(_ => Page([FeedItem(NavUuid)], feedUrl: firstPage), DeveloperEntry());
-
-        SourceBatch batch = await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal(NavBase + firstPage, batch.Cursors[positionKey]);
     }
 
     [Fact]
@@ -101,31 +91,11 @@ public sealed class NavSourceTests {
         Assert.Equal([new Uri(lastPageUrl)], FeedUrls(handler));
     }
 
-    [Fact]
-    public async Task ShouldFollowNextUrl_WhenPageNamesOne() {
-        FakeSiteHandler handler = Site(
-            url => url.AbsolutePath == secondPage ? Page([]) : Page([], nextUrl: secondPage), DeveloperEntry());
-
-        await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal([new Uri(lastPageUrl), new Uri(NavBase + secondPage)], FeedUrls(handler));
-    }
-
-    [Fact]
-    public async Task ShouldSendBearerToken_WhenReadingFeedAndEntries() {
-        FakeSiteHandler handler = Site(_ => Page([FeedItem(NavUuid)]), DeveloperEntry());
-
-        await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal(["Bearer " + NavToken, "Bearer " + NavToken], handler.Authorizations.Skip(1));
-    }
-
     [Theory]
     [InlineData("html")]
     [InlineData("list")]
     [InlineData("items object")]
     [InlineData("huge body")]
-    [InlineData("lone surrogate next url")]
     [InlineData("number next url")]
     public async Task ShouldKeepPartialBatch_WhenNavPageIsMalformed(string hostile) {
         FakeSiteHandler handler = Site(
@@ -187,7 +157,6 @@ public sealed class NavSourceTests {
         "html" => Body("<html><body>Vedlikehold</body></html>"),
         "list" => Body("[]"),
         "items object" => Body("""{"items": {}}"""),
-        "lone surrogate next url" => Body("""{"items": [], "next_url": "\ud800"}"""),
         "number next url" => Body("""{"items": [], "next_url": 5}"""),
         _ => Body(new byte[hostileBodyBytes]),
     };

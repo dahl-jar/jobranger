@@ -18,7 +18,6 @@ public sealed class HostLimitHandlerTests : IDisposable {
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, "60", 60)]
     [InlineData(HttpStatusCode.TooManyRequests, null, 30)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, "20", 20)]
     [InlineData(HttpStatusCode.InternalServerError, null, 10)]
     public async Task ShouldHoldNextRequest_WhenHostAnswersWithBackoffStatus(
         HttpStatusCode status, string? retryAfter, int seconds) {

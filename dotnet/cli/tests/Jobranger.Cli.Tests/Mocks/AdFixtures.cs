@@ -11,7 +11,6 @@ internal static class AdFixtures {
     public const string GeneralSoftware = "general_software";
 
     public static readonly DateTimeOffset Now = new(2026, 10, 9, 10, 0, 0, TimeSpan.Zero);
-    public static readonly DateTimeOffset Later = Now.AddDays(1);
     public static readonly DateOnly Today = DateOnly.FromDateTime(Now.UtcDateTime);
 
     public static readonly Ad Primary = new() {

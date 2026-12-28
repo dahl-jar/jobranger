@@ -42,9 +42,7 @@ if (loaded === undefined) throw new Error('messages/fixtures/crypto/session-v1.j
 
 export const SESSION_VECTOR: SessionVector = loaded
 
-export const VECTOR_LABELS = {
-  cliStatic: 'jobranger vector cli static',
-  cliEph: 'jobranger vector cli ephemeral',
+const VECTOR_LABELS = {
   browserStatic: 'jobranger vector browser static',
   browserEph: 'jobranger vector browser ephemeral',
   sid: 'jobranger vector sid',
@@ -59,7 +57,7 @@ async function labelBytes16(label: string): Promise<Uint8Array> {
   return (await labelHash(label)).slice(0, SID_BYTES)
 }
 
-export async function vectorKeyPair(label: string, publicKey: string): Promise<CryptoKeyPair> {
+async function vectorKeyPair(label: string, publicKey: string): Promise<CryptoKeyPair> {
   const pkcs8 = new Uint8Array([...PKCS8_X25519_PREFIX, ...(await labelHash(label))])
   const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'X25519' }, false, ['deriveBits'])
   const publicCryptoKey = await crypto.subtle.importKey('raw', decodeBase64Url(publicKey), { name: 'X25519' }, true, [])

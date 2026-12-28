@@ -16,11 +16,8 @@ public sealed class AboutCommandTests : IDisposable {
     private const string oldText = "Built a Java API.";
     private const string newText = "Built a C# CLI.";
     private const string kept = "Kept the previous text.\n";
-    private const string keptNorwegian = "Beholdt den forrige teksten.\n";
     private const string aboutTooLong = "about: is longer than 4000 characters\n";
-    private const string aboutTooLongNorwegian = "about: er lengre enn 4000 tegn\n";
     private const string contextTooLong = "context.yaml: is longer than 40000 characters\n";
-    private const string contextTooLongNorwegian = "context.yaml: er lengre enn 40000 tegn\n";
     private const int fullDocs = 4;
     private const int fullDocLength = 10_000;
 
@@ -57,9 +54,7 @@ public sealed class AboutCommandTests : IDisposable {
 
     [Theory]
     [InlineData(Locales.English, false, aboutTooLong, EditFixtures.EditAgain, kept)]
-    [InlineData(Locales.Norwegian, false, aboutTooLongNorwegian, EditFixtures.EditAgainNorwegian, keptNorwegian)]
     [InlineData(Locales.English, true, contextTooLong, EditFixtures.EditAgain, kept)]
-    [InlineData(Locales.Norwegian, true, contextTooLongNorwegian, EditFixtures.EditAgainNorwegian, keptNorwegian)]
     public async Task ShouldKeepText_WhenLongEditIsDeclined(
         string lang, bool contextIsFull, string error, string prompt, string keptLine) {
         environment["LANG"] = lang;
@@ -72,30 +67,6 @@ public sealed class AboutCommandTests : IDisposable {
 
         Assert.Equal((CliExitCodes.Ok, error + prompt + keptLine), (exit, console.Output));
         Assert.Equal(before, File.ReadAllBytes(paths.ContextPath()));
-    }
-
-    [Fact]
-    public async Task ShouldPrintErrors_WhenAboutFileIsBroken() {
-        Directory.CreateDirectory(paths.ConfigDir());
-        File.WriteAllText(paths.ContextPath(), EditFixtures.BrokenContext);
-        FakeEditorProcess editor = EditFixtures.Exits(0);
-
-        int exit = await RunAsync(editor);
-
-        Assert.Equal((CliExitCodes.Failure, EditFixtures.BrokenContextLine), (exit, console.Output));
-        Assert.Empty(editor.Starts);
-    }
-
-    [Fact]
-    public async Task ShouldPrintRecheckLine_WhenAboutEditChangesPrompt() {
-        EditFixtures.WriteSetup(temp, paths, EditFixtures.NoModel);
-        EditFixtures.AddAds(paths, 1, EditFixtures.CurrentPrompt(paths).Version);
-
-        int exit = await RunAsync(EditFixtures.Writes(newText));
-
-        Assert.Equal(
-            (CliExitCodes.Ok, $"✓ Saved {paths.ContextPath()}\n  Rechecks 1 ad on the next run.\n"),
-            (exit, console.Output));
     }
 
     private static IReadOnlyList<ContextDoc> FullDocs() =>

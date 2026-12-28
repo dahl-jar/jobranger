@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Diagnostics;
 using System.Runtime.Versioning;
 using Jobranger.Cli.Platform;
 using Jobranger.Cli.Tests.Mocks;
@@ -18,7 +17,6 @@ public sealed class EditorProcessTests : IDisposable {
     private const UnixFileMode runnable = FileModes.OwnerOnlyDir;
 
     private readonly TempDir temp = new();
-    private readonly EditorProcess process = new(new Hashtable());
     private readonly string startFolder = Directory.GetCurrentDirectory();
 
     public void Dispose() {

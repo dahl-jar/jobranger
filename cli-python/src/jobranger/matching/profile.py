@@ -9,7 +9,6 @@ from jobranger.settings import (
     ConfigInvalidError,
     read_yaml,
     validation_errors,
-    write_yaml,
 )
 
 if TYPE_CHECKING:
@@ -61,10 +60,6 @@ def load_profile(path: Path) -> Profile:
         return Profile.model_validate(data)
     except ValidationError as error:
         raise ConfigInvalidError(path, validation_errors(error)) from error
-
-
-def save_profile(path: Path, profile: Profile) -> None:
-    write_yaml(path, profile.model_dump(mode="json"))
 
 
 def evidence_ids(profile: Profile) -> frozenset[str]:

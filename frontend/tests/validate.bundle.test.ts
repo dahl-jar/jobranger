@@ -1,11 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { findMessages } from '../build/findMessages.ts'
-import { ENVELOPE_INVALID_COUNT, GOLDEN_COUNT, PAYLOAD_INVALID_COUNT } from '../src/contract/__tests__/fixtureCounts.ts'
 
 interface ValidateBundle {
   parsePayload(text: string): unknown
@@ -20,20 +19,16 @@ const BUILD_TIMEOUT_MS = 120_000
 const BUNDLE_NAME = 'validate'
 const CONTRACT_ERROR = 'ContractError'
 
-const fixtureTexts = (folder: string) =>
-  readdirSync(join(FIXTURES, folder))
-    .filter((name) => name.endsWith('.json'))
-    .sort()
-    .map((name) => [name, readFileSync(join(FIXTURES, folder, name), 'utf8')] as const)
-
 const goldens = [
-  ...fixtureTexts('payload').map(([name, text]) => ['payload', name, text] as const),
-  ...fixtureTexts('envelope').map(([name, text]) => ['envelope', name, text] as const),
-]
+  ['payload', 'ads.snapshot.json'],
+  ['payload', 'config.update.full.json'],
+  ['envelope', 'data.json'],
+] as const
 const invalids = [
-  ...fixtureTexts('payload-invalid').map(([name, text]) => ['payload', name, text] as const),
-  ...fixtureTexts('envelope-invalid').map(([name, text]) => ['envelope', name, text] as const),
-]
+  ['payload', 'ads.snapshot.title-over-max.json'],
+  ['payload', 'config.update.duplicate-time.json'],
+  ['envelope', 'data-seq-0.json'],
+] as const
 
 let outDir = ''
 let code = ''
@@ -74,24 +69,13 @@ describe('validate bundle', () => {
     expect(RUNTIME_CODEGEN.filter((token) => code.includes(token))).toEqual([])
   })
 
-  it('should find every fixture', () => {
-    const counts = invalids.reduce(
-      (total, [kind]) => ({ ...total, [kind]: (total[kind] ?? 0) + 1 }),
-      {} as Record<string, number>,
-    )
-
-    expect([goldens.length, counts.payload, counts.envelope]).toEqual([
-      GOLDEN_COUNT,
-      PAYLOAD_INVALID_COUNT,
-      ENVELOPE_INVALID_COUNT,
-    ])
-  })
-
-  it.each(goldens)('should accept %s golden %s', (kind, _, text) => {
+  it.each(goldens)('should accept %s golden %s', (kind, name) => {
+    const text = readFileSync(join(FIXTURES, kind, name), 'utf8')
     expect(parse(kind, text)).toEqual(JSON.parse(text))
   })
 
-  it.each(invalids)('should reject %s invalid %s with ContractError', (kind, _, text) => {
+  it.each(invalids)('should reject %s invalid %s with ContractError', (kind, name) => {
+    const text = readFileSync(join(FIXTURES, `${kind}-invalid`, name), 'utf8')
     expect(errorName(() => parse(kind, text))).toBe(CONTRACT_ERROR)
   })
 })

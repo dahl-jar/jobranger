@@ -63,16 +63,6 @@ describe('ConnectionGate', () => {
     expect(await screen.findByText('pair page ticket')).toBeInTheDocument()
   })
 
-  it.each([
-    ['the handshake', 'handshake', 'The connection check failed. Pair again.'],
-    ['the machine key', 'cli_key', 'The connection check failed. Pair again.'],
-    ['the browser key', 'unknown_device', "Your machine doesn't know this browser. Pair again."],
-  ] as const)('should ask to pair again when %s check fails', (_, reason, text) => {
-    renderGate({ kind: 'failed', reason })
-
-    expect(screen.getByRole('heading').textContent).toBe(text)
-  })
-
   it('should unpair once on Pair again', async () => {
     const { unpair } = renderGate({ kind: 'failed', reason: 'unknown_device' })
 

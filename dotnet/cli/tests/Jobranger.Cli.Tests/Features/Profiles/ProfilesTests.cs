@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using System.Text.Json.Nodes;
 using Jobranger.Cli.Config;
 using Jobranger.Cli.Features.Matching;
@@ -33,7 +32,25 @@ public sealed class ProfilesTests : IDisposable {
 
     private readonly TempDir temp = new();
 
-    public static TheoryData<int> ProfileFormRows => LaxGolden.Indexes(profileForms);
+    public static TheoryData<string> ProfileFormRows => [
+        "document 'summary: s\\n'", "document ''", "document 'summary: s\\nsummary: t\\nprofessional_years: 1\\n'",
+        "document 'summary: s\\nprofessional_years: 1\\nextra: 1\\n'",
+        "document 'summary: s\\nprofessional_years: 1\\nlanguages: abc\\n'",
+        "document \"summary: s\\nprofessional_years: 1\\nlanguages: [a, ~, '']\\n\"",
+        "document 'summary: s\\nprofessional_years: 1\\nprojects: {}\\n'",
+        "document 'summary: s\\nprofessional_years: 1\\nprojects:\\n  -\\n'",
+        "document 'summary: s\\nprofessional_years: 1\\nprojects:\\n  - id: abc\\n    name: n\\n'", "summary '1'",
+        "summary '1.5'", "summary 'true'", "summary 'null'", "summary '2024-01-01'", "summary \"'1'\"",
+        "summary 'yes'", "summary '!!str 5'", "summary 'a\\u2028b'", "summary '\"a\\u2028b\"'", "summary 'a\\x85b'",
+        "summary '|\\n  a\\u2028b'", "summary 'a\\x07b'", "summary 'a\\tb'", "summary \"'a\\tb'\"",
+        "professional_years '1_000'", "professional_years '0x10'", "professional_years '0b11'",
+        "professional_years '0o17'", "professional_years '1.5e3'", "professional_years \"'1.5'\"",
+        "professional_years 'true'", "professional_years '-1'", "professional_years '.nan'",
+        "professional_years 'null'", "professional_years 'abc'", "has_master 'true'", "has_master '1'",
+        "has_master '2'", "has_master 'yes'", "has_master 'no'", "has_master 'abc'", "has_master 'null'",
+        "evidence.id 'abc'", "evidence.id 'a'", "evidence.start '2024-01'", "evidence.start 'null'",
+        "evidence.start 'abc'", "evidence.start '1'",
+    ];
 
     public void Dispose() => temp.Dispose();
 
@@ -55,8 +72,8 @@ public sealed class ProfilesTests : IDisposable {
 
     [Theory]
     [MemberData(nameof(ProfileFormRows))]
-    public void ShouldMatchPython_WhenProfileFieldUsesYamlForm(int row) {
-        JsonNode golden = profileForms[row]!;
+    public void ShouldMatchPython_WhenProfileFieldUsesYamlForm(string row) {
+        JsonNode golden = profileForms.Single(item => item!["id"]!.GetValue<string>() == row)!;
         string id = golden["id"]!.GetValue<string>();
         string field = golden["field"]!.GetValue<string>();
         JsonObject expect = golden["expect"]!.AsObject();

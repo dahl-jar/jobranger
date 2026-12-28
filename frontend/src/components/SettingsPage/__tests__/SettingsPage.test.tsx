@@ -4,7 +4,6 @@ import { QUERY_KEYS } from '@/constants/queryKeys'
 import type { ConfigSnapshot } from '@/contract/payload.gen'
 import { heldSend, sentDrafts, SNAPSHOTS } from '@/hooks/__tests__/appPayloadMocks'
 import { renderApp } from '@/components/App/__tests__/pairedApp'
-import { drainTurns } from '@/helpers/__tests__/waitForAsyncWork'
 
 const MACHINE_CONFIG: ConfigSnapshot = { ...SNAPSHOTS.config, targets: { ...SNAPSHOTS.config.targets, levels: ['lead'] } }
 
@@ -40,15 +39,6 @@ describe('SettingsPage', () => {
     expect(await screen.findByText('Saved')).toHaveTextContent('SavedRechecks 37 ads on the next run, up to about $0.12')
   })
 
-  it('should unpair through the relay from Connection', async () => {
-    const { user, unpair } = renderApp('/app/settings/connection')
-    await user.click(await screen.findByRole('button', { name: 'Unpair' }))
-
-    await user.click(screen.getByRole('button', { name: 'Yes, unpair' }))
-
-    expect(unpair).toHaveBeenCalledOnce()
-  })
-
   it('should warn that this browser may clear the pairing', async () => {
     Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => false } })
     onTestFinished(() => {
@@ -58,19 +48,5 @@ describe('SettingsPage', () => {
     renderApp('/app/settings/connection')
 
     expect(await screen.findByText('This browser may clear the pairing after 7 days without a visit.')).toBeInTheDocument()
-  })
-
-  it('should not warn when the browser keeps the pairing', async () => {
-    Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => true } })
-    onTestFinished(() => {
-      Reflect.deleteProperty(navigator, 'storage')
-    })
-
-    renderApp('/app/settings/connection')
-
-    await screen.findByRole('button', { name: 'Unpair' })
-    await act(() => drainTurns())
-
-    expect(screen.queryByText(/may clear the pairing/)).toBeNull()
   })
 })

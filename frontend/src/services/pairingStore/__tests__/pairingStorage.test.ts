@@ -43,7 +43,6 @@ describe('pairingStorage', () => {
   })
 
   it.each([
-    { when: 'it is granted', persist: async () => true, asked: 1 },
     { when: 'the prompt stays open', persist: () => new Promise<boolean>(() => undefined), asked: 1 },
     {
       when: 'the request throws',

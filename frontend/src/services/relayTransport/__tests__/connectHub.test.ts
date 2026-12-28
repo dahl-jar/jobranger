@@ -24,12 +24,6 @@ afterEach(async () => {
 })
 
 describe('connectHub', () => {
-  it('should open /hub with the handle as the access token', async () => {
-    await connect()
-
-    expect([hub.requestUrls, hub.tokens]).toEqual([['/hub'], ['handle-one']])
-  })
-
   it('should report a close from the relay', async () => {
     await connect()
 

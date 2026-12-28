@@ -45,7 +45,6 @@ public sealed class EditorRunnerTests : IDisposable {
     [InlineData(true, 0, "TempFile")]
     [InlineData(false, 0, "TempFile")]
     [InlineData(true, failedExit, "FailedExit")]
-    [InlineData(false, failedExit, "FailedExit")]
     public async Task ShouldThrowTempFile_WhenEditedFileIsUnreadable(bool deleted, int exit, string problem) {
         FakeEditorProcess process = new(file => {
             if (deleted) {

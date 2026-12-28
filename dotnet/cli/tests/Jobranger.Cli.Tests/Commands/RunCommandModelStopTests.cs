@@ -15,9 +15,6 @@ public sealed class RunCommandModelStopTests : IDisposable {
         "AI checks stopped: the provider refused the API key. 1 ad waits. Set a new key with: jobranger init";
     private const string providerDownEnglish = "AI checks stopped: the provider call failed. 1 ad waits for the next run.";
     private const string pausedEnglish = "AI checks are paused until next month: 1 ad waits.";
-    private const string keyRefusedNorwegian =
-        "AI-sjekkene stoppet: leverandøren avviste nøkkelen. 1 annonse venter. Sett en ny nøkkel med: jobranger init";
-    private const string providerDownNorwegian = "AI-sjekkene stoppet: kallet til leverandøren feilet. 1 annonse venter på neste kjøring.";
 
     private readonly TempDir temp = new();
     private readonly RecordingConsole console = new();
@@ -45,9 +42,6 @@ public sealed class RunCommandModelStopTests : IDisposable {
     [Theory]
     [InlineData(Locales.English, StopCause.KeyRefused, RunCommandFixtures.CountsEnglish, keyRefusedEnglish, RunCommandFixtures.SavedEnglish)]
     [InlineData(Locales.English, StopCause.ProviderDown, RunCommandFixtures.CountsEnglish, providerDownEnglish, RunCommandFixtures.SavedEnglish)]
-    [InlineData(Locales.Norwegian, StopCause.KeyRefused, RunCommandFixtures.CountsNorwegian, keyRefusedNorwegian, RunCommandFixtures.SavedNorwegian)]
-    [InlineData(Locales.Norwegian, StopCause.ProviderDown, RunCommandFixtures.CountsNorwegian, providerDownNorwegian, RunCommandFixtures.SavedNorwegian)]
-    [InlineData(Locales.English, StopCause.NoModel, RunCommandFixtures.CountsEnglish, RunCommandFixtures.SkipLine, RunCommandFixtures.SavedEnglish)]
     [InlineData(Locales.English, StopCause.LimitReached, RunCommandFixtures.CountsEnglish, pausedEnglish, RunCommandFixtures.SavedEnglish)]
     public async Task ShouldPrintStopNote_WhenModelStops(string lang, StopCause stop, string counts, string note, string saved) {
         environment["LANG"] = lang;

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 import itertools
 import re
 from dataclasses import dataclass
@@ -23,7 +22,6 @@ from pydantic import (
 )
 from ruamel.yaml import YAML
 
-from jobranger import paths
 from jobranger.catalogue import (
     EmployerFeed,
     Level,
@@ -44,7 +42,6 @@ HOME_PREFIX = "~"
 LOCATION_SEPARATOR = "."
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
 OLLAMA_URL_SCHEMES = frozenset({"http", "https"})
-INVALID_OLLAMA_URL = "ollama_url {url!r} is not an http or https URL with a host"
 SMTP_DEFAULT_PORTS = {"smtp": 587, "smtps": 465}
 IMPLICIT_TLS_SCHEME = "smtps"
 ROOT_LABEL = "."
@@ -263,12 +260,6 @@ def read_yaml(path: Path) -> object:
     except FileNotFoundError as error:
         raise ConfigMissingError(path) from error
     return YAML().load(text)
-
-
-def write_yaml(path: Path, data: object) -> None:
-    buffer = io.StringIO()
-    YAML().dump(data, buffer)
-    paths.write_private(path, buffer.getvalue())
 
 
 def validation_errors(error: ValidationError) -> list[str]:

@@ -1,7 +1,5 @@
 using System.Collections;
-using System.Net;
 using System.Runtime.Versioning;
-using System.Text;
 using Jobranger.Cli.Config;
 using Jobranger.Cli.Features.Link;
 using Jobranger.Cli.Files;
@@ -18,7 +16,6 @@ using Spectre.Console;
 using LinkEntry = Jobranger.Cli.Features.Link.Link;
 using PairingEntry = Jobranger.Cli.Features.Pairing.Pairing;
 using SessionsEntry = Jobranger.Cli.Features.Sessions.Sessions;
-using Status = Jobranger.Messaging.Runs.Status;
 
 namespace Jobranger.Cli.Tests.Features.Pairing;
 

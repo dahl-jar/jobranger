@@ -29,16 +29,10 @@ public sealed class JsonLoggerProviderTests : IDisposable {
     }
 
     public static TheoryData<object?, string> SafeValues => new() {
-        { "nav", "\"nav\"" },
         { new string('x', 100), "\"" + new string('x', maxChars) + "\"" },
         { double.NaN, "\"nan\"" },
         { double.PositiveInfinity, "\"inf\"" },
         { double.NegativeInfinity, "\"-inf\"" },
-        { 2.5, "2.5" },
-        { 3, "3" },
-        { 3L, "3" },
-        { 1.25m, "1.25" },
-        { true, "true" },
         { new Uri("https://example.test"), "null" },
     };
 

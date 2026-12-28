@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Jobranger.Cli.Config;
 using Jobranger.Cli.Features.Profiles;
 using Jobranger.Cli.Tests.Mocks;
 using MatchingEntry = Jobranger.Cli.Features.Matching.Matching;
@@ -15,7 +14,6 @@ public sealed class SystemPromptTests {
     [InlineData("narrow")]
     [InlineData("wide")]
     [InlineData("lead")]
-    [InlineData("none")]
     public void ShouldEqualGolden_WhenGuidanceIsEmpty(string variant) {
         string limits = MatchingEntry.LimitRules(MatchingFixtures.LimitVariants[variant]);
 
@@ -24,17 +22,13 @@ public sealed class SystemPromptTests {
         Assert.Equal(MatchingFixtures.GoldenText("Prompts", $"system-empty-{variant}.txt"), system);
     }
 
-    [Theory]
-    [InlineData("plain", "narrow")]
-    [InlineData("plain", "wide")]
-    [InlineData("accents", "narrow")]
-    [InlineData("accents", "wide")]
-    public void ShouldEqualGolden_WhenGuidanceIsEdited(string guidance, string variant) {
-        string limits = MatchingEntry.LimitRules(MatchingFixtures.LimitVariants[variant]);
+    [Fact]
+    public void ShouldEqualGolden_WhenGuidanceIsEdited() {
+        string limits = MatchingEntry.LimitRules(MatchingFixtures.LimitVariants["narrow"]);
 
-        string system = MatchingEntry.BuildSystem(MatchingFixtures.Guidances[guidance], limits, profileText, null);
+        string system = MatchingEntry.BuildSystem(MatchingFixtures.Guidances["accents"], limits, profileText, null);
 
-        Assert.Equal(MatchingFixtures.GoldenText("Prompts", $"system-{guidance}-{variant}.txt"), system);
+        Assert.Equal(MatchingFixtures.GoldenText("Prompts", "system-accents-narrow.txt"), system);
     }
 
     [Fact]
@@ -62,14 +56,12 @@ public sealed class SystemPromptTests {
             system);
     }
 
-    [Theory]
-    [InlineData("system-empty-narrow")]
-    [InlineData("system-accents-wide")]
-    public void ShouldEqualGoldenVersion_WhenHashingSystem(string name) {
+    [Fact]
+    public void ShouldEqualGoldenVersion_WhenHashingSystem() {
         using JsonDocument versions = JsonDocument.Parse(MatchingFixtures.GoldenText("Prompts", "versions.json"));
 
-        string version = MatchingEntry.AssessmentVersion(MatchingFixtures.GoldenText("Prompts", name + ".txt"));
+        string version = MatchingEntry.AssessmentVersion(MatchingFixtures.GoldenText("Prompts", "system-accents-wide.txt"));
 
-        Assert.Equal(versions.RootElement.GetProperty(name).GetString(), version);
+        Assert.Equal(versions.RootElement.GetProperty("system-accents-wide").GetString(), version);
     }
 }

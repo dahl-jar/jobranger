@@ -17,9 +17,7 @@ namespace Jobranger.Cli.Tests.Mocks;
 internal static class RunCommandFixtures {
     public const int Interrupted = 130;
     public const string CountsEnglish = "0 ads read, 0 new, 0 matches.";
-    public const string CountsNorwegian = "0 annonser lest, 0 nye, 0 treff.";
     public const string SavedEnglish = "✓ Saved for the website";
-    public const string SavedNorwegian = "✓ Lagret for nettsiden";
     public const string SkipLine = "AI checks skipped: no model or key. Set one with: jobranger init";
 
     public static readonly TimeSpan InvokeLimit = TimeSpan.FromSeconds(30);
@@ -67,11 +65,6 @@ internal static class RunCommandFixtures {
         Model = ollamaModel,
         OllamaUrl = $"http://127.0.0.1:{port}",
     };
-
-    public static List<string> RunRows(Hashtable environment) {
-        using SqliteConnection database = TestDatabase.OpenRaw(new Paths(environment).DbPath());
-        return TestDatabase.Rows(database, RunFixtures.RunRowsQuery);
-    }
 
     public static void SeedPendingAd(Hashtable environment, TimeProvider time) {
         using SqliteConnection database = Database.Open(new Paths(environment).DbPath(), NullLogger.Instance);

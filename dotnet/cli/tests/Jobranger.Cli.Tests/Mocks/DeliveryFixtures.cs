@@ -21,7 +21,6 @@ internal static class DeliveryFixtures {
     public const string Sender = "sender@example.test";
     public const string SenderMailbox = "jobranger <" + Sender + ">";
     public const string EmptyJson = "{}";
-    public const string SmtpUrl = "smtp://mail.example.test";
     public const string ResendKey = "re_test_key";
     public const string Site = "https://site.example.test";
 

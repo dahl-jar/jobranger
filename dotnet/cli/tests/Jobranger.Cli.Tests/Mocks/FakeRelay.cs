@@ -34,10 +34,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
 
     public List<string> Handles { get; } = [];
 
-    public Dictionary<string, HttpResponseMessage> Failures { get; } = [];
-
-    public Exception? ConnectFailure { get; set; }
-
     public Exception? SendFailure { get; set; }
 
     public TimeSpan CodeLifetime { get; set; } = TimeSpan.FromMinutes(10);
@@ -48,9 +44,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
 
     public Task<IRelayConnection> ConnectAsync(string handle, CancellationToken cancellationToken) {
         Handles.Add(handle);
-        if (ConnectFailure is not null) {
-            throw ConnectFailure;
-        }
         return Task.FromResult<IRelayConnection>(new Connection(this));
     }
 
@@ -71,8 +64,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
     public void Data(string sid, long seq, string ciphertext) =>
         toCli.Writer.TryWrite(new RelayEvent.Received(EnvelopeFixtures.Data(Channel, sid, seq, ciphertext)));
 
-    public void Replace() => toCli.Writer.TryWrite(new RelayEvent.Replaced());
-
     public static string Step(Envelope envelope) {
         using JsonDocument step = JsonDocument.Parse(Base64Url.DecodeFromChars(envelope.Ciphertext));
         return step.RootElement.GetProperty("t").GetString()!;
@@ -83,9 +74,6 @@ internal sealed class FakeRelay : HttpMessageHandler, IRelayConnector {
         string route = request.RequestUri!.AbsolutePath;
         Routes.Add(route);
         JsonObject body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
-        if (Failures.TryGetValue(route, out HttpResponseMessage? failure)) {
-            return failure;
-        }
         return route switch {
             NonceRoute => Json(new JsonObject {
                 ["nonce"] = $"nonce-{++nonces}",

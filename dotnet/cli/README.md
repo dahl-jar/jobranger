@@ -26,7 +26,7 @@ The test project points `HOME`, the `XDG_*` dirs and the `JOBRANGER_*` dirs at a
 
 The test suite needs Linux, because `UnixFiles` calls `libc.so.6` with Linux flag values. On macOS, run it with `cli/scripts/container/test_in_container.sh`. `FileLock` takes a `flock` on the lock file, and `PrivateFile.OpenRead` reads the file type through the runtime's `SystemNative_FStat`.
 
-`ArchitectureTests` checks the folder rules on the built assembly. Infrastructure folders use no feature, leaf features use infrastructure only, orchestration features and `Commands/` reach another feature through its entry type, and orchestration features call each other along the allowed edges only. Each rule also runs over the seed types in `ArchitectureSeeds/Broken`, which break it once, and `ArchitectureSeeds/Sound`, which pass every rule.
+`ArchitectureTests` checks the folder rules on the built assembly. Infrastructure folders use no feature, leaf features use infrastructure only, orchestration features and `Commands/` reach another feature through its entry type, and orchestration features call each other along the allowed edges only.
 
 ## docker
 

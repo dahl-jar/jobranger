@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from jobranger.contract.limits import GUIDANCE_LIMIT
-from jobranger.paths import config_dir, write_private
+from jobranger.paths import config_dir
 from jobranger.settings import ConfigInvalidError
 
 if TYPE_CHECKING:
@@ -43,19 +43,6 @@ def load_guidance(path: Path) -> Guidance:
             path, [UNREADABLE_ERROR.format(reason=error)]
         ) from error
     return Guidance(text=_validated(path, raw))
-
-
-def save_guidance(path: Path, text: str) -> Guidance:
-    normalized = _validated(path, text)
-    if not normalized:
-        return reset_guidance(path)
-    write_private(path, f"{normalized}\n")
-    return Guidance(text=normalized)
-
-
-def reset_guidance(path: Path) -> Guidance:
-    write_private(path, DEFAULT_TEXT)
-    return DEFAULT
 
 
 def _validated(path: Path, text: str) -> str:

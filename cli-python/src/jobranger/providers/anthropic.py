@@ -8,16 +8,12 @@ from pydantic import BaseModel, TypeAdapter
 
 from jobranger.providers.base import (
     EFFORT,
-    KEY_WORKS,
     MAX_OUTPUT_TOKENS,
-    PROVIDER_LABELS,
     REQUEST_TIMEOUT_SECONDS,
     RETRY_AFTER_HEADER,
     SDK_MAX_RETRIES,
     BatchClient,
     ClassifyPrompt,
-    KeyCheck,
-    ModelReply,
     ProviderError,
     ProviderErrorKind,
     ProviderName,
@@ -27,7 +23,6 @@ from jobranger.providers.base import (
     finish_result,
     provider_error,
     read_reply,
-    rejected_key,
     require_key,
     status_message,
     unreadable_reply,
@@ -126,26 +121,6 @@ class AnthropicProvider:
             raise unreadable_reply("anthropic") from None
         reply = read_reply(MessageReply, message, "anthropic")
         return _result(reply, schema, self._spec)
-
-    def check_key(self) -> KeyCheck:
-        try:
-            model = self._client.models.retrieve(self._model)
-        except json.JSONDecodeError:
-            raise unreadable_reply("anthropic") from None
-        except anthropic.APIError as error:
-            converted = as_provider_error(error, self._client)
-            rejected = rejected_key(
-                converted.kind,
-                PROVIDER_LABELS["anthropic"],
-                self._model,
-                _visible_body(error, self._client),
-                self._client.api_key,
-            )
-            if rejected is None:
-                raise converted from None
-            return rejected
-        read_reply(ModelReply, model, "anthropic")
-        return KeyCheck(ok=True, message=KEY_WORKS)
 
     def batch_client(self) -> BatchClient | None:
         return None

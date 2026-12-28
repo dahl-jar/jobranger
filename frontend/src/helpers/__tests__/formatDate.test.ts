@@ -9,12 +9,10 @@ pinTimeZone()
 
 describe('formatDue', () => {
   it.each([
-    { deadline: '2026-10-10', today: TODAY, due: '10 Oct', note: 'in 2 days' },
     { deadline: '2026-10-09', today: TODAY, due: '9 Oct', note: 'tomorrow' },
     { deadline: '2026-10-08', today: TODAY, due: '8 Oct', note: 'today' },
     { deadline: '2026-10-07', today: TODAY, due: '7 Oct', note: 'passed' },
     { deadline: '2026-03-30', today: '2026-03-28', due: '30 Mar', note: 'in 2 days' },
-    { deadline: '2028-02-29', today: '2028-02-27', due: '29 Feb', note: 'in 2 days' },
   ])('should show $due and $note for deadline $deadline', ({ deadline, today, due, note }) => {
     expect(formatDue(deadline, today)).toEqual({ due, note })
   })

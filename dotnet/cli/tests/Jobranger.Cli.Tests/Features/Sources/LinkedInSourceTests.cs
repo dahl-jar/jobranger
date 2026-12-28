@@ -42,11 +42,10 @@ public sealed class LinkedInSourceTests {
                 + "Bachelor's degree in computer science 0-2 years of experience",
         }, first);
         Assert.Equal((null, "Norway", 2), (batch.Listings[1].Published, batch.Listings[1].Location, batch.Read));
+        Assert.Equal("2026-10-06T03:00:00+00:00", batch.Cursors[sinceKey]);
     }
 
     [Theory]
-    [InlineData("Full-time", "Internship", 2)]
-    [InlineData("Full-time", "Temporary", 2)]
     [InlineData("Full-time", "Contract", 0)]
     [InlineData("Employment type", "Job function", 2)]
     public async Task ShouldKeepPosting_WhenEmploymentTypeIsKept(string original, string replacement, int kept) {
@@ -102,15 +101,6 @@ public sealed class LinkedInSourceTests {
         List<NameValueCollection> searches = Searches(handler);
         Assert.Equal(("103819153", "r172800", "0"), (searches[0]["geoId"], searches[0]["f_TPR"], searches[0]["start"]));
         Assert.Equal(Plan.LinkedInKeywords.ToHashSet(), searches.Select(query => query["keywords"]!).ToHashSet());
-    }
-
-    [Fact]
-    public async Task ShouldStoreCursorDayBeforeRun_WhenFetchSucceeds() {
-        FakeSiteHandler handler = Site((_, _) => emptyPage, _ => Body(postingHtml));
-
-        SourceBatch batch = await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal("2026-10-06T03:00:00+00:00", batch.Cursors[sinceKey]);
     }
 
     [Fact]

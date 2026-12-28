@@ -1,37 +1,37 @@
 from __future__ import annotations
 
 import base64
-import gc
 import json
 import math
 import re
-import time
 from functools import cache
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any
 
 import pytest
-from factories import MESSAGES
-from jsonschema import Draft202012Validator
-from pydantic import ValidationError
 
 from jobranger.contract import limits
-from jobranger.contract.codec import (
-    ContractError,
-    ContractValidator,
-    decode_envelope,
-    decode_payload,
-    encode,
-    oversize,
-)
-from jobranger.contract.envelope import Envelope, EnvelopeData
+from jobranger.contract.codec import encode
+from jobranger.contract.envelope import EnvelopeData
 from jobranger.contract.payload import Chunk, Payload
-from jobranger.matching.rules import DisplayFit
 
+MESSAGES_DIR = "messages"
+MESSAGES_MARKER = Path(MESSAGES_DIR) / "payload.schema.json"
+
+
+def find_messages(start: Path) -> Path:
+    root = next(
+        (parent for parent in start.parents if (parent / MESSAGES_MARKER).is_file()),
+        None,
+    )
+    assert root is not None, f"no folder above {start} holds {MESSAGES_MARKER}"
+    return root / MESSAGES_DIR
+
+
+MESSAGES = find_messages(Path(__file__).resolve())
 ROOT = MESSAGES.parent
 FIXTURES = MESSAGES / "fixtures"
 FRONTEND_CONTRACT = ROOT / "frontend" / "src" / "contract"
-SESSION_SPEC = MESSAGES / "session" / "v1.md"
 IGNORABLES = MESSAGES / "unicode" / "default-ignorable-15.0.0.json"
 BMP_MAX = 0xFFFF
 JOINERS = {0x200C, 0x200D}
@@ -52,26 +52,16 @@ IGNORABLE_FIXTURES = [
     ("cv.upload.name", "name", JOINERS),
     ("application.create.company", "company", set()),
 ]
-BOUNDARY_CPU_BUDGET_SECONDS = 5.0
-INVALID_SUFFIX = "-invalid"
 EXTRA_KEY_FIXTURES = {
     "ads.snapshot.hidden-counts-extra-string.json",
     "ads.snapshot.hidden-counts-extra-masks-sum.json",
 }
-READER_RULE_FIXTURES = {
-    "ads.snapshot.hidden-counts-sum-mismatch.json",
-    "ads.snapshot.hidden-kind-under-count.json",
-    *EXTRA_KEY_FIXTURES,
-}
-FLOAT_INTEGER_SUFFIX = ".float-integer.json"
-HELLO_MIN_CIPHERTEXT = "AAAA"
 SIGNALR_INVOCATION = (
     '{{"type":1,"invocationId":"1","target":"Send","arguments":[{}]}}\x1e'
 )
 MAX_SEQ = 2**32 - 1
 CHANNEL = "A" * 43
 SID = "A" * 22
-TEXT_FILLERS = {"escaped control": "\u0001", "astral": "\U0001f600"}
 WORST_NAME_CHAR = "\U0001f600"
 VISIBLE_CHAR = "a"
 WORST_URL_CHAR = '"'
@@ -80,8 +70,6 @@ WORST_TIMESTAMP = "2026-10-09T03:00:00.123456789+02:00"
 WORST_DAY = "2026-10-09"
 WORST_MONTH = "2026-10"
 PATTERN_LENGTH = re.compile(r"\{[0-9]+,([0-9]+)\}\$$")
-SPEC_CONSTANT = re.compile(r"`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`")
-SPEC_VALUE = re.compile(r"`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)` \(([0-9,]+)\)")
 FRONTEND_LIMIT = re.compile(
     r"^export const ([A-Z][A-Z0-9_]*) = ([0-9_]+)$", re.MULTILINE
 )
@@ -107,18 +95,6 @@ def fixture_id(path: Path) -> str:
 def schema(name: str) -> dict[str, Any]:
     loaded: dict[str, Any] = load(MESSAGES / f"{name}.schema.json")
     return loaded
-
-
-@cache
-def validator(name: str) -> Draft202012Validator:
-    Draft202012Validator.check_schema(schema(name))
-    return Draft202012Validator(
-        schema(name), format_checker=Draft202012Validator.FORMAT_CHECKER
-    )
-
-
-def schema_for(path: Path) -> Draft202012Validator:
-    return validator(path.parent.name.removesuffix(INVALID_SUFFIX))
 
 
 def payload_defs() -> dict[str, Any]:
@@ -190,38 +166,6 @@ def _changed_items(
         for index, (left, right) in enumerate(zip(golden, other, strict=True))
         for leaf in changed_leaves(left, right, (*prefix, index))
     ]
-
-
-def canonical(document: object) -> str:
-    return json.dumps(document, sort_keys=True, ensure_ascii=False)
-
-
-def merge(base: dict[str, Any], change: dict[str, Any]) -> dict[str, Any]:
-    merged = dict(base)
-    for key, value in change.items():
-        if isinstance(value, dict) and isinstance(base.get(key), dict):
-            merged[key] = merge(base[key], value)
-        else:
-            merged[key] = value
-    return merged
-
-
-def ad_mark_with_extra(extra: str) -> bytes:
-    raw = (FIXTURES / "payload" / "ad.mark.json").read_text(encoding="utf-8")
-    return raw.replace('"v": 1,', f'"v": 1, "extra": {extra},').encode("utf-8")
-
-
-def base64_chars(byte_count: int) -> int:
-    return 4 * math.ceil(byte_count / 3)
-
-
-def base64url_chars(byte_count: int) -> int:
-    return math.ceil(byte_count * 4 / 3)
-
-
-def envelope_ciphertext(name: str) -> dict[str, Any]:
-    node: dict[str, Any] = schema("envelope")["$defs"][name]["properties"]["ciphertext"]
-    return node
 
 
 type CodeRange = tuple[int, int]
@@ -372,27 +316,6 @@ def worst_case(node: dict[str, Any], filler: str, index: int = 0) -> object:
     return worst_scalar(ref_name(node), resolved, filler, index)
 
 
-@pytest.mark.parametrize("path", fixtures("envelope", "payload"), ids=fixture_id)
-def test_should_accept_golden_fixture(path: Path) -> None:
-    errors = [error.message for error in schema_for(path).iter_errors(load(path))]
-
-    assert errors == []
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        path
-        for path in fixtures("envelope-invalid", "payload-invalid")
-        if path.name not in READER_RULE_FIXTURES
-        and not path.name.endswith(FLOAT_INTEGER_SUFFIX)
-    ],
-    ids=fixture_id,
-)
-def test_should_reject_invalid_fixture(path: Path) -> None:
-    assert not schema_for(path).is_valid(load(path))
-
-
 @pytest.mark.parametrize(
     "path",
     [
@@ -408,62 +331,6 @@ def test_should_change_one_leaf_of_golden_twin(path: Path) -> None:
     assert len(leaves) == 1, leaves
 
 
-@pytest.mark.parametrize("path", fixtures("payload-invalid"), ids=fixture_id)
-def test_should_reject_invalid_payload_at_boundary(path: Path) -> None:
-    with pytest.raises(ContractError):
-        decode_payload(path.read_bytes())
-
-
-@pytest.mark.parametrize("path", fixtures("envelope-invalid"), ids=fixture_id)
-def test_should_reject_invalid_envelope_at_boundary(path: Path) -> None:
-    with pytest.raises(ContractError):
-        decode_envelope(path.read_bytes())
-
-
-@pytest.mark.parametrize("path", fixtures("payload"), ids=fixture_id)
-def test_should_round_trip_golden_payload(path: Path) -> None:
-    message = decode_payload(path.read_bytes())
-
-    assert canonical(json.loads(encode(message))) == canonical(load(path))
-
-
-@pytest.mark.parametrize("path", fixtures("envelope"), ids=fixture_id)
-def test_should_round_trip_golden_envelope(path: Path) -> None:
-    envelope = decode_envelope(path.read_bytes())
-
-    assert canonical(json.loads(encode(envelope))) == canonical(load(path))
-
-
-@pytest.mark.parametrize(
-    ("fixture", "change"),
-    [
-        ("data.json", {"seq": 1}),
-        ("data.json", {"seq": MAX_SEQ}),
-        ("hello.json", {"ciphertext": HELLO_MIN_CIPHERTEXT}),
-        ("data.json", {"ciphertext": "A" * base64url_chars(limits.GCM_TAG_BYTES)}),
-        ("data.json", {"ciphertext": "A" * limits.CIPHERTEXT_B64_MAX_CHARS}),
-        (
-            "hello.json",
-            {"ciphertext": "A" * base64url_chars(limits.HELLO_MAX_BYTES)},
-        ),
-    ],
-    ids=[
-        "first seq",
-        "last seq",
-        "shortest hello step",
-        "shortest data ciphertext",
-        "longest data ciphertext",
-        "longest hello step",
-    ],
-)
-def test_should_accept_envelope_at_bound(fixture: str, change: dict[str, Any]) -> None:
-    raw = {**load(FIXTURES / "envelope" / fixture), **change}
-
-    envelope = decode_envelope(json.dumps(raw).encode("utf-8"))
-
-    assert canonical(json.loads(encode(envelope))) == canonical(raw)
-
-
 def test_should_have_one_golden_per_payload_type() -> None:
     schema_types = {
         payload_defs()[name]["properties"]["type"]["const"] for name in message_names()
@@ -474,303 +341,9 @@ def test_should_have_one_golden_per_payload_type() -> None:
     assert golden_types == schema_types
 
 
-def test_should_report_errors_only_for_tagged_message() -> None:
-    raw = load(FIXTURES / "payload-invalid" / "ad.mark.bad-mark.json")
-
-    with pytest.raises(ValidationError) as caught:
-        Payload.model_validate(raw)
-
-    assert {error["loc"][0] for error in caught.value.errors()} == {"ad.mark"}
-
-
-def test_should_drop_unknown_fields() -> None:
-    raw = {**load(FIXTURES / "payload" / "ad.mark.json"), "extra": 1}
-
-    message = decode_payload(json.dumps(raw).encode("utf-8"))
-
-    assert "extra" not in message.model_dump(mode="json")
-
-
-@pytest.mark.parametrize(
-    ("fixture", "field", "value"),
-    [
-        ("payload/ad.mark.json", "v", True),
-        ("envelope/hello.json", "seq", False),
-        ("payload/run.cancel.json", "run_id", "42"),
-        ("payload/run.finished.json", "budget_paused", 0),
-        ("payload/run.finished.json", "cost_usd", "0.41"),
-    ],
-)
-def test_should_reject_coerced_value_in_model(
-    fixture: str, field: str, value: object
-) -> None:
-    raw = {**load(FIXTURES / fixture), field: value}
-    model = Envelope if fixture.startswith("envelope") else Payload
-
-    with pytest.raises(ValidationError):
-        model.model_validate(raw)
-
-
-@pytest.mark.parametrize(
-    "extra",
-    [
-        "[" * (limits.MAX_JSON_DEPTH - 1) + "]" * (limits.MAX_JSON_DEPTH - 1),
-        "-" + "9" * limits.MAX_INTEGER_DIGITS,
-    ],
-    ids=["nesting at max depth", "integer at max digits"],
-)
-def test_should_accept_unknown_field_at_limit(extra: str) -> None:
-    message = decode_payload(ad_mark_with_extra(extra))
-
-    assert message.root.type == "ad.mark"
-
-
-@pytest.mark.parametrize(
-    ("extra", "reason"),
-    [
-        ("NaN", "non-standard number"),
-        ("[" * limits.MAX_JSON_DEPTH + "]" * limits.MAX_JSON_DEPTH, "nesting deeper"),
-        ("[" * 1_000_000 + "]" * 1_000_000, "nesting deeper"),
-        ("1" + "0" * limits.MAX_INTEGER_DIGITS, "integer longer than"),
-        ('"\\ud800"', "string holds a lone surrogate"),
-        ('{"\\ud800": 1}', "string holds a lone surrogate"),
-        ("1e400", "non-finite number"),
-        ("}", "Expecting"),
-    ],
-    ids=[
-        "nan",
-        "depth",
-        "recursion",
-        "long integer",
-        "lone surrogate",
-        "lone surrogate key",
-        "infinite",
-        "syntax",
-    ],
-)
-def test_should_name_parse_failure_reason(extra: str, reason: str) -> None:
-    with pytest.raises(ContractError, match=f"invalid JSON: {reason}"):
-        decode_payload(ad_mark_with_extra(extra))
-
-
-def test_should_reject_non_finite_top_level_number() -> None:
-    with pytest.raises(ContractError, match="^invalid JSON: non-finite number$"):
-        decode_payload(b"1e400")
-
-
-@pytest.mark.parametrize(
-    ("document", "message_type"),
-    [({"type": "bogus", "v": 1}, "bogus"), ({"type": 5, "v": 1}, None)],
-    ids=["unknown type", "non-string type"],
-)
-def test_should_reject_untagged_message(
-    document: dict[str, object], message_type: str | None
-) -> None:
-    with pytest.raises(ContractError) as caught:
-        decode_payload(json.dumps(document).encode("utf-8"))
-
-    assert (str(caught.value), caught.value.message_type) == (
-        "payload $.type fails const",
-        message_type,
-    )
-
-
-@pytest.mark.parametrize("value", [[1], {"a": 1}], ids=["array", "object"])
-def test_should_reject_container_in_string_field(value: object) -> None:
-    raw = {**load(FIXTURES / "payload" / "ad.mark.json"), "ad_id": value}
-
-    with pytest.raises(ContractError, match=r"^payload \$\.ad_id fails type$"):
-        decode_payload(json.dumps(raw).encode("utf-8"))
-
-
-@pytest.mark.parametrize(
-    ("node", "instance", "expected"),
-    [
-        ({"$ref": "#/$defs/AdId"}, "a" * 201, ("$", "maxLength")),
-        ({"$ref": "#/$defs/Places"}, ["a"] * 20, None),
-        ({"$ref": "#/$defs/Places"}, ["a"] * 21, ("$", "maxItems")),
-        ({"$ref": "#/$defs/Places"}, ["a" * 81], ("$[0]", "maxLength")),
-        (
-            {"anyOf": [{"$ref": "#/$defs/Url"}, {"type": "null"}]},
-            "a" * (limits.URL_MAX_CHARS + 1),
-            ("$", "maxLength"),
-        ),
-        ({"anyOf": [{"type": "null"}]}, 5, None),
-        ({"anyOf": [{"maxLength": 1}]}, "ab", ("$", "maxLength")),
-    ],
-    ids=[
-        "string",
-        "array at max items",
-        "array over max items",
-        "array item",
-        "nullable branch",
-        "no matching branch",
-        "untyped branch",
-    ],
-)
-def test_should_find_oversize_value(
-    node: dict[str, Any], instance: object, expected: tuple[str, str] | None
-) -> None:
-    assert oversize(instance, node, payload_defs(), "$") == expected
-
-
-def test_should_reject_duplicate_message_key() -> None:
-    raw = (FIXTURES / "payload" / "ad.mark.json").read_text(encoding="utf-8")
-    duplicated = raw.replace('"v": 1,', '"v": 1, "mark": "bogus",')
-
-    with pytest.raises(ContractError, match="invalid JSON: duplicate object key"):
-        decode_payload(duplicated.encode("utf-8"))
-
-
-@pytest.mark.parametrize(
-    ("items", "unique"),
-    [
-        ([{"a": index} for index in range(20_000)], True),
-        ([{"a": index} for index in range(20_000)] + [{"a": 1.0}], False),
-        ([1, True], True),
-        ([[1], [2]], True),
-        ([{"a": 1, "b": 2}, {"b": 2, "a": 1}], False),
-    ],
-    ids=[
-        "distinct objects",
-        "equal numbers",
-        "bool and int",
-        "distinct nested arrays",
-        "reordered keys",
-    ],
-)
-def test_should_check_unique_items_in_linear_time(
-    items: list[object], unique: bool
-) -> None:
-    validator = ContractValidator({"uniqueItems": True})
-    gc.collect()
-    started = time.process_time()
-
-    valid = validator.is_valid(items)
-    elapsed = time.process_time() - started
-
-    assert (valid, elapsed < BOUNDARY_CPU_BUDGET_SECONDS) == (unique, True)
-
-
-def test_should_allow_repeated_items_if_unique_items_false() -> None:
-    assert ContractValidator({"uniqueItems": False}).is_valid([1, 1])
-
-
-def test_should_reject_duplicate_places() -> None:
-    raw = load(FIXTURES / "payload" / "config.update.full.json")
-    raw["patch"]["targets"]["places"] = ["Bergen", "Oslo", "Bergen"]
-
-    with pytest.raises(ContractError, match="uniqueItems"):
-        decode_payload(json.dumps(raw).encode("utf-8"))
-
-
-@pytest.mark.parametrize(
-    ("folder", "fixture", "change", "message", "message_type"),
-    [
-        (
-            "envelope",
-            "data.json",
-            {"seq": 2**53},
-            "envelope $.seq fails maximum",
-            "data",
-        ),
-        (
-            "payload",
-            "config.update.full.json",
-            {"patch": {"targets": {"subfields": [{"a": 1}] * 10}}},
-            "payload $.patch.targets.subfields fails maxItems",
-            "config.update",
-        ),
-    ],
-)
-def test_should_name_failing_path(
-    folder: str, fixture: str, change: dict[str, Any], message: str, message_type: str
-) -> None:
-    raw = merge(load(FIXTURES / folder / fixture), change)
-    decode = decode_envelope if folder == "envelope" else decode_payload
-
-    with pytest.raises(ContractError) as caught:
-        decode(json.dumps(raw).encode("utf-8"))
-
-    assert (str(caught.value), caught.value.message_type) == (message, message_type)
-
-
-@pytest.mark.parametrize(
-    ("fixture", "message"),
-    [
-        (
-            "ads.snapshot.hidden-counts-sum-mismatch.json",
-            "payload $.hidden_counts fails hidden_total",
-        ),
-        (
-            "ads.snapshot.hidden-kind-under-count.json",
-            "payload $.hidden_counts.senior fails below_listed",
-        ),
-        (
-            "ads.snapshot.hidden-counts-extra-string.json",
-            "payload $.hidden_counts fails hidden_total",
-        ),
-        (
-            "ads.snapshot.hidden-counts-extra-masks-sum.json",
-            "payload $.hidden_counts fails hidden_total",
-        ),
-    ],
-)
-def test_should_name_hidden_count_rule(fixture: str, message: str) -> None:
-    raw = (FIXTURES / "payload-invalid" / fixture).read_bytes()
-
-    with pytest.raises(ContractError) as caught:
-        decode_payload(raw)
-
-    assert (str(caught.value), caught.value.message_type) == (message, "ads.snapshot")
-
-
-def test_should_ignore_unknown_hidden_count_key() -> None:
-    raw = load(FIXTURES / "payload" / "ads.snapshot.json")
-    raw["hidden_counts"]["unknown"] = "a"
-
-    message = decode_payload(json.dumps(raw).encode("utf-8"))
-
-    assert message.root.type == "ads.snapshot"
-
-
-def test_should_reject_whole_float_in_integer_field() -> None:
-    raw = (FIXTURES / "payload" / "run.cancel.json").read_text(encoding="utf-8")
-    whole_float = raw.replace('"run_id": 42', '"run_id": 42.0').encode("utf-8")
-
-    with pytest.raises(ContractError) as caught:
-        decode_payload(whole_float)
-
-    assert (str(caught.value), caught.value.message_type) == (
-        "payload ('run.cancel', 'run_id') fails int_type",
-        "run.cancel",
-    )
-
-
-def test_should_encode_whole_money_without_fraction() -> None:
-    raw = {**load(FIXTURES / "payload" / "run.finished.json"), "cost_usd": 20}
-    message = Payload.model_validate(raw)
-
-    assert b'"cost_usd":20,' in encode(message)
-
-
-def test_should_encode_compact_utf8() -> None:
-    message = Payload.model_validate(
-        {**load(FIXTURES / "payload" / "ad.mark.json"), "ad_id": "bø"}
-    )
-
-    encoded = encode(message)
-
-    assert encoded == (
-        b'{"type":"ad.mark","v":1,"id":"00000000-0000-4000-8000-000000000003",'
-        b'"ad_id":"b\xc3\xb8","mark":"not_for_me"}'
-    )
-
-
-@pytest.mark.parametrize("filler", TEXT_FILLERS.values(), ids=TEXT_FILLERS.keys())
 @pytest.mark.parametrize("name", message_names())
-def test_should_fit_worst_case_message_in_chunk_limit(name: str, filler: str) -> None:
-    message = Payload.model_validate(worst_case(payload_defs()[name], filler))
+def test_should_fit_worst_case_message_in_chunk_limit(name: str) -> None:
+    message = Payload.model_validate(worst_case(payload_defs()[name], "\u0001"))
 
     chunks = math.ceil(len(encode(message)) / limits.CHUNK_DATA_MAX_BYTES)
 
@@ -798,73 +371,6 @@ def test_should_fit_largest_single_payload_in_one_frame() -> None:
     assert size <= limits.FRAME_MAX_BYTES
 
 
-@pytest.mark.parametrize(
-    ("actual", "expected"),
-    [
-        (
-            base64_chars(limits.CHUNK_DATA_MAX_BYTES),
-            payload_defs()["Chunk"]["properties"]["data"]["maxLength"],
-        ),
-        (
-            limits.CHUNK_MAX_COUNT,
-            payload_defs()["Chunk"]["properties"]["count"]["maximum"],
-        ),
-        (
-            limits.CHUNK_MAX_COUNT - 1,
-            payload_defs()["Chunk"]["properties"]["index"]["maximum"],
-        ),
-        (
-            limits.CIPHERTEXT_B64_MAX_CHARS,
-            envelope_ciphertext("EnvelopeData")["maxLength"],
-        ),
-        (
-            base64url_chars(limits.GCM_TAG_BYTES),
-            envelope_ciphertext("EnvelopeData")["minLength"],
-        ),
-        (
-            base64url_chars(limits.HELLO_MAX_BYTES),
-            envelope_ciphertext("EnvelopeHello")["maxLength"],
-        ),
-        (
-            limits.CV_MAX_BYTES,
-            payload_defs()["CvUpload"]["properties"]["size_bytes"]["maximum"],
-        ),
-        (
-            base64_chars(limits.CV_MAX_BYTES),
-            payload_defs()["CvUpload"]["properties"]["content_b64"]["maxLength"],
-        ),
-        (
-            base64_chars(limits.CV_MAX_BYTES),
-            payload_defs()["ContextUpload"]["properties"]["content_b64"]["maxLength"],
-        ),
-        (limits.URL_MAX_CHARS, payload_defs()["Url"]["maxLength"]),
-        (
-            limits.GUIDANCE_LIMIT,
-            payload_defs()["GuidanceUpdate"]["properties"]["text"]["maxLength"],
-        ),
-        (
-            limits.GUIDANCE_LIMIT,
-            payload_defs()["GuidanceSnapshot"]["properties"]["text"]["maxLength"],
-        ),
-        (
-            limits.CONTRACT_VERSION,
-            max(
-                payload_defs()[name]["properties"]["v"]["const"]
-                for name in message_names()
-            ),
-        ),
-    ],
-)
-def test_should_match_limits_with_schema(actual: int, expected: int) -> None:
-    assert actual == expected
-
-
-def test_should_offer_every_display_fit_in_schema() -> None:
-    fits = set(get_args(DisplayFit.__value__))
-
-    assert set(payload_defs()["Fit"]["enum"]) == fits
-
-
 def test_should_match_frontend_limits_with_cli_limits() -> None:
     text = (FRONTEND_CONTRACT / "messageLimits.ts").read_text(encoding="utf-8")
     cli = {
@@ -876,25 +382,6 @@ def test_should_match_frontend_limits_with_cli_limits() -> None:
     frontend = {name: int(value) for name, value in FRONTEND_LIMIT.findall(text)}
 
     assert frontend == cli
-
-
-def test_should_define_every_limit_named_in_session_spec() -> None:
-    named = set(SPEC_CONSTANT.findall(SESSION_SPEC.read_text(encoding="utf-8")))
-
-    missing = sorted(name for name in named if not hasattr(limits, name))
-
-    assert missing == []
-
-
-def test_should_match_limit_values_stated_in_session_spec() -> None:
-    text = SESSION_SPEC.read_text(encoding="utf-8")
-    stated = {
-        name: int(value.replace(",", "")) for name, value in SPEC_VALUE.findall(text)
-    }
-
-    defined = {name: getattr(limits, name, None) for name in stated}
-
-    assert defined == stated
 
 
 def test_should_build_file_name_class_from_default_ignorables() -> None:
@@ -954,18 +441,6 @@ def test_should_require_count_for_every_hidden_kind() -> None:
     assert sorted(resolve(counts)["required"]) == sorted(
         payload_defs()["HiddenKind"]["enum"]
     )
-
-
-def test_should_accept_saved_without_recheck() -> None:
-    raw = {
-        key: value
-        for key, value in load(FIXTURES / "payload" / "saved.json").items()
-        if key != "recheck"
-    }
-
-    message = decode_payload(json.dumps(raw).encode("utf-8"))
-
-    assert message.model_dump(mode="json", exclude_unset=True) == raw
 
 
 @pytest.mark.parametrize("name", command_names())

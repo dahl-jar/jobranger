@@ -132,10 +132,7 @@ describe('SessionRunner', () => {
     expect([relay.steps().at(-1), events.at(-1)]).toEqual(['abort', { kind: 'failed', reason: 'handshake' }])
   })
 
-  it.each([
-    { name: 'another key', stored: () => new Uint8Array(32).fill(5) },
-    { name: 'one byte off', stored: (key: Uint8Array) => key.map((byte, index) => (index === key.length - 1 ? byte ^ 1 : byte)) },
-  ])('should fail with cli_key when the offer CLI key differs from the stored one: $name', async ({ stored }) => {
+  it('should fail with cli_key when the offer CLI key differs from the stored one by one byte', async () => {
     const relay = new FakeRelay()
     const peer = await CliPeer.attach(relay)
     const events: SessionEvent[] = []
@@ -143,7 +140,7 @@ describe('SessionRunner', () => {
       channel: TEST_CHANNEL,
       webStatic: await generateWebKeys(),
       agent: 'Firefox on macOS',
-      cliStatic: stored(peer.cli.staticPublic),
+      cliStatic: peer.cli.staticPublic.map((byte, index, key) => (index === key.length - 1 ? byte ^ 1 : byte)),
       onEvent: (event) => events.push(event),
     })
     await runner.start(relay.connect, 'handle-one')

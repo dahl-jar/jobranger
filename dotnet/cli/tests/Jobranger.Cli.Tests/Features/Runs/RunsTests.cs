@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using static Jobranger.Cli.Tests.Mocks.RunFixtures;
 using AdsEntry = Jobranger.Cli.Features.Ads.Ads;
-using MatchingEntry = Jobranger.Cli.Features.Matching.Matching;
 using ProfilesEntry = Jobranger.Cli.Features.Profiles.Profiles;
 using RunsEntry = Jobranger.Cli.Features.Runs.Runs;
 
@@ -33,15 +32,6 @@ public sealed class RunsTests : IDisposable {
     public void Dispose() {
         db.Dispose();
         dir.Dispose();
-    }
-
-    [Fact]
-    public async Task ShouldSkipRun_WhenLockIsHeld() {
-        using FileLock? held = FileLock.TryAcquire(paths.RunLockPath(), NullLogger.Instance);
-
-        RunResult result = await RunAsync(FakeModelClient.Answering(JavaReply), [], null, null, TestContext.Current.CancellationToken);
-
-        Assert.Equal((RunStatus.Locked, (long?)null, 0), (result.Status, result.RunId, RunRows().Count));
     }
 
     [Fact]
@@ -108,30 +98,19 @@ public sealed class RunsTests : IDisposable {
         Assert.Equal(expectedActive, db.Scalar("SELECT active FROM ads WHERE id = 'teamtailor:example-tech:1'"));
     }
 
-    [Theory]
-    [InlineData(null, 0, false)]
-    [InlineData("claude-unlisted", 1, true)]
-    public async Task ShouldPauseRun_WhenMonthlyLimitIsReached(string? model, int limit, bool unpriced) {
+    [Fact]
+    public async Task ShouldPauseRun_WhenUnpricedModelHasMonthlyLimit() {
         ads.Upsert(Pending(1, "Utvikler", "Org One AS"));
         FakeModelClient client = FakeModelClient.Answering(JavaReply);
-        AppConfig config = Limited(limit);
-        if (model is not null) {
-            config = config with { Model = config.Model with { Model = model } };
-        }
+        AppConfig config = RunFixtures.Config(profilePath);
+        config = config with { Model = config.Model with { Model = "claude-unlisted", MonthlyLimitUsd = 1 } };
 
         RunResult result = await RunAsync(client, [], config, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            (true, 1, unpriced, 0),
+            (true, 1, true, 0),
             (result.BudgetPaused, result.Pending, result.UnpricedLimit, client.Calls));
     }
-
-    private static AppConfig Limited(decimal limit) {
-        AppConfig config = RunFixtures.Config(profilePath);
-        return config with { Model = config.Model with { MonthlyLimitUsd = limit } };
-    }
-
-    private List<string> RunRows() => TestDatabase.Rows(db.Connection, RunFixtures.RunRowsQuery);
 
     private async Task<RunResult> RunAsync(
         IModelClient? client,

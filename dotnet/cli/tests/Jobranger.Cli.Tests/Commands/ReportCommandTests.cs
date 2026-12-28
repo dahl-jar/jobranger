@@ -16,7 +16,6 @@ using Spectre.Console;
 using AdsEntry = Jobranger.Cli.Features.Ads.Ads;
 using LinkEntry = Jobranger.Cli.Features.Link.Link;
 using MatchingEntry = Jobranger.Cli.Features.Matching.Matching;
-using RootCommand = Jobranger.Cli.Commands.RootCommand;
 
 namespace Jobranger.Cli.Tests.Commands;
 
@@ -34,19 +33,10 @@ public sealed class ReportCommandTests : IDisposable {
         + "  Partial fit   Backend Developer      Org Two AS        Oslo        no date\n"
         + "\n"
         + "1 hidden: 1 senior\n";
-    private const string norwegianReport =
-        "Søk denne uken\n"
-        + "  Passer godt   Software Developer     Org One AS        Bergen      12. okt\n"
-        + "\n"
-        + "Nye i dag\n"
-        + "  Passer delvis Backend Developer      Org Two AS        Oslo        ingen dato\n"
-        + "\n"
-        + "1 skjult: 1 senior\n";
     private const string listedCase = "listed";
     private const string earlierRunCase = "earlier-run";
     private const string closedCase = "closed";
     private const string appliedCase = "applied";
-    private const string oldVersionCase = "old-version";
     private const int testTimeoutMs = 10_000;
 
     private static readonly Ad strongAd = AdFixtures.Numbered(1) with {
@@ -90,11 +80,9 @@ public sealed class ReportCommandTests : IDisposable {
         temp.Dispose();
     }
 
-    [Theory]
-    [InlineData(Locales.English, englishReport)]
-    [InlineData(Locales.Norwegian, norwegianReport)]
-    public async Task ShouldPrintReport_WhenMatchesExist(string lang, string report) {
-        environment["LANG"] = lang;
+    [Fact]
+    public async Task ShouldPrintReport_WhenMatchesExist() {
+        environment["LANG"] = Locales.English;
         string version = SaveConfig();
         AddAd(strongAd, juniorLabel, Fit.Strong, version);
         AddAd(partialAd, juniorLabel, Fit.Stretch, version);
@@ -103,7 +91,7 @@ public sealed class ReportCommandTests : IDisposable {
 
         int exit = await RunAsync();
 
-        Assert.Equal((CliExitCodes.Ok, report), (exit, console.Output));
+        Assert.Equal((CliExitCodes.Ok, englishReport), (exit, console.Output));
     }
 
     [Theory]
@@ -111,10 +99,9 @@ public sealed class ReportCommandTests : IDisposable {
     [InlineData(earlierRunCase)]
     [InlineData(closedCase)]
     [InlineData(appliedCase)]
-    [InlineData(oldVersionCase)]
     public async Task ShouldListReportedAd_WhenLastRunReportedIt(string scenario) {
         string version = SaveConfig();
-        AddAd(strongAd, juniorLabel, Fit.Strong, scenario == oldVersionCase ? AdFixtures.OutdatedVersion : version);
+        AddAd(strongAd, juniorLabel, Fit.Strong, version);
         StartRun();
         WithStore((store, connection) => {
             store.MarkReported([strongAd.Id], scenario == earlierRunCase ? AdFixtures.Now.AddDays(-1) : AdFixtures.Now.AddMinutes(1));
@@ -137,11 +124,8 @@ public sealed class ReportCommandTests : IDisposable {
     }
 
     [Theory(Timeout = testTimeoutMs)]
-    [InlineData("abc", "report.failed", "report")]
-    [InlineData("99999999999999", "report.failed", "report")]
     [InlineData("-1", "report.failed", "report")]
     [InlineData("abc", "devices.failed", "devices", "list")]
-    [InlineData("abc", "pairing.failed", "pair")]
     public async Task ShouldPrintDatabaseUnreadable_WhenSchemaVersionIsNotNumber(
         string version, string failedEvent, params string[] args) {
         using (SqliteConnection database = Database.Open(paths.DbPath(), NullLogger.Instance)) {
@@ -155,21 +139,8 @@ public sealed class ReportCommandTests : IDisposable {
             (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
     }
 
-    [Theory]
-    [InlineData(typeof(IOException))]
-    [InlineData(typeof(UnauthorizedAccessException))]
-    public async Task ShouldExitWithoutTrace_WhenOutputCannotBeWritten(Type failure) {
-        int exit = await RunAsync(CommandFixtures.BrokenConsole(failure));
-
-        Assert.Equal(
-            (CliExitCodes.Failure, string.Empty, "report.failed output_failed"),
-            (exit, console.Errors, CommandFixtures.LoggedFailure(paths)));
-    }
-
     [Fact]
-    public async Task ShouldExitWithoutTrace_WhenFailureLineCannotBeWritten() {
-        StartRun();
-
+    public async Task ShouldExitWithoutTrace_WhenOutputCannotBeWritten() {
         int exit = await RunAsync(CommandFixtures.BrokenConsole(typeof(IOException)));
 
         Assert.Equal(

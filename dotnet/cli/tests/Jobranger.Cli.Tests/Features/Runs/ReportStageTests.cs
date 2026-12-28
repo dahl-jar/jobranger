@@ -2,7 +2,6 @@ using System.Net;
 using System.Runtime.Versioning;
 using Jobranger.Cli.Catalogue;
 using Jobranger.Cli.Features.Ads;
-using Jobranger.Cli.Features.Matching;
 using Jobranger.Cli.Features.Runs;
 using Jobranger.Cli.Storage;
 using Jobranger.Cli.Tests.Mocks;

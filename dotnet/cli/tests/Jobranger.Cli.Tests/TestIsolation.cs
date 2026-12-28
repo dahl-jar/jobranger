@@ -1,6 +1,5 @@
 using Jobranger.Cli.Secrets;
 using Jobranger.Cli.Tests;
-using Jobranger.Cli.Tests.Secrets;
 
 [assembly: AssemblyFixture(typeof(TestIsolation))]
 
@@ -11,7 +10,7 @@ public sealed class TestIsolation : IDisposable {
     private const string rootPrefix = "jobranger-tests-";
 
     private static readonly string[] allowedSwitches =
-        [LiveSecretStores.LiveVariable];
+        ["JOBRANGER_SECRET_STORE_LIVE"];
 
     private static readonly string[] proxyVariables =
         ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"];

@@ -63,7 +63,7 @@ function pageTexts(root: Element): string {
   return [...texts, document.title, ...attributes].join('\n').replace(ADDRESS, '')
 }
 
-export function englishLeft(data: readonly string[] = []): string[] {
+function englishLeft(data: readonly string[]): string[] {
   const text = withoutData(pageTexts(document.body), data)
   return englishOnlyPhrases()
     .filter(({ parts }) => parts.every((part) => text.includes(part)))

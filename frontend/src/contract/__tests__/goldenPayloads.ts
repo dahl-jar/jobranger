@@ -1,31 +1,14 @@
-import type { AdsSnapshot, ConfigSnapshot, Payload } from '@/contract/payload.gen'
+import type { AdsSnapshot } from '@/contract/payload.gen'
 import { parsePayload } from '@/contract/parseMessage'
 
-const golden = import.meta.glob<unknown>(
-  ['@messages/fixtures/payload/ads.snapshot.json', '@messages/fixtures/payload/config.snapshot.json'],
-  { eager: true, import: 'default' },
-)
-
-function load(name: string): Payload {
-  const entry = Object.entries(golden).find(([path]) => path.endsWith(`/${name}.json`))
-  if (!entry) {
-    throw new Error(`golden payload ${name}.json not found under messages/fixtures/payload`)
-  }
-  return parsePayload(JSON.stringify(entry[1]))
-}
+const golden = import.meta.glob<unknown>('@messages/fixtures/payload/ads.snapshot.json', { eager: true, import: 'default' })
 
 function loadAdsSnapshot(): AdsSnapshot {
-  const payload = load('ads.snapshot')
+  const entry = Object.values(golden)[0]
+  if (entry === undefined) throw new Error('golden payload ads.snapshot.json not found under messages/fixtures/payload')
+  const payload = parsePayload(JSON.stringify(entry))
   if (payload.type !== 'ads.snapshot') {
     throw new Error(`ads.snapshot.json holds a ${payload.type} payload`)
-  }
-  return payload
-}
-
-function loadConfigSnapshot(): ConfigSnapshot {
-  const payload = load('config.snapshot')
-  if (payload.type !== 'config.snapshot') {
-    throw new Error(`config.snapshot.json holds a ${payload.type} payload`)
   }
   return payload
 }
@@ -40,7 +23,6 @@ function withRealisticIds(snapshot: AdsSnapshot): AdsSnapshot {
 }
 
 export const ADS_SNAPSHOT = withRealisticIds(loadAdsSnapshot())
-export const CONFIG_SNAPSHOT = loadConfigSnapshot()
 
 function at<T>(items: readonly T[], index: number): T {
   const item = items[index]
@@ -52,4 +34,3 @@ function at<T>(items: readonly T[], index: number): T {
 
 export const DATED_AD = at(ADS_SNAPSHOT.active, 0)
 export const APPLIED_AD = at(ADS_SNAPSHOT.active, 1)
-export const YEARS_HIDDEN_AD = at(ADS_SNAPSHOT.hidden, 0)

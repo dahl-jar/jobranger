@@ -18,15 +18,6 @@ export interface BrowserCommit {
   commit: Uint8Array
 }
 
-const PAIR_LABEL = 'jobranger pair v1'
-const PAIR_TAG_LENGTH = 16
-
-export async function cliPairTag(code: string, channel: Uint8Array): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', UTF8.encode(code), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, concatBytes(UTF8.encode(PAIR_LABEL), channel)))
-  return encodeBase64Url(mac.slice(0, PAIR_TAG_LENGTH))
-}
-
 export interface BrowserReveal {
   browserEph: Uint8Array
   nonceB: Uint8Array
@@ -103,9 +94,9 @@ export class FakeCli {
     return new FakeCli(pair, await rawPublic(pair))
   }
 
-  async offer(commit: BrowserCommit, ephemeral?: CryptoKeyPair): Promise<{ cliStatic: Uint8Array; cliEph: Uint8Array }> {
+  async offer(commit: BrowserCommit): Promise<{ cliStatic: Uint8Array; cliEph: Uint8Array }> {
     this.commit = commit
-    this.ephemeral = ephemeral ?? (await crypto.subtle.generateKey({ name: 'X25519' }, false, ['deriveBits']))
+    this.ephemeral = await crypto.subtle.generateKey({ name: 'X25519' }, false, ['deriveBits'])
     this.sentSeq = 0
     return { cliStatic: this.staticPublic, cliEph: await rawPublic(this.ephemeral) }
   }

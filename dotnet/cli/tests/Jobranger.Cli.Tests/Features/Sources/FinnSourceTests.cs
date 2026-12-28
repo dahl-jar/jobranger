@@ -67,6 +67,7 @@ public sealed class FinnSourceTests {
         Assert.Equal(
             ["finn:2=Utvikler", "finn:3=Tester", "finn:7=Utvikler"],
             batch.JobTitles.Select(entry => $"{entry.Key}={entry.Value}").Order(StringComparer.Ordinal));
+        Assert.Equal(["finn:7"], batch.FinnSync!.UnlistedIds);
     }
 
     [Fact]
@@ -81,24 +82,6 @@ public sealed class FinnSourceTests {
         Assert.Equal(
             (2, "2026-10-04T00:00:00+00:00", null),
             (RecentRequests(handler).Count, batch.FinnSync!.WindowStart, empty.FinnSync!.WindowStart));
-    }
-
-    [Fact]
-    public async Task ShouldStoreRecentCursorDayBeforeRun_WhenRecentScanSucceeds() {
-        FakeSiteHandler handler = Site([], [SearchDoc(2)]);
-
-        SourceBatch batch = await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal("2026-10-06T03:00:00+00:00", batch.Cursors[recentKey]);
-    }
-
-    [Fact]
-    public async Task ShouldMarkRecentAdsUnlisted_WhenRecentScanFindsNewAd() {
-        FakeSiteHandler handler = Site([RecentDeveloperDoc(7)], [SearchDoc(2)]);
-
-        SourceBatch batch = await source.FetchAsync(Context(handler), CancellationToken.None);
-
-        Assert.Equal(["finn:7"], batch.FinnSync!.UnlistedIds);
     }
 
     [Fact]
@@ -143,6 +126,7 @@ public sealed class FinnSourceTests {
 
         PageResult page = Assert.Single(batch.Pages);
         Assert.Equal(("finn:2", applyUrl, true), (page.ListingId, page.ApplyUrl, page.Description is not null));
+        Assert.Equal("2026-10-06T03:00:00+00:00", batch.Cursors[recentKey]);
     }
 
     [Fact]

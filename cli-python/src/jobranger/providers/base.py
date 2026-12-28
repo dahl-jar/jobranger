@@ -19,7 +19,6 @@ MAX_OUTPUT_TOKENS = 4096
 SDK_MAX_RETRIES = 4
 REQUEST_TIMEOUT_SECONDS = 120
 RETRY_AFTER_HEADER = "retry-after"
-KEY_WORKS = "Key works"
 UNREADABLE_REPLY = "{provider} sent a reply jobranger could not read"
 DETAIL_MAX_CHARS = 300
 KEY_FRAGMENT_CHARS = 12
@@ -93,14 +92,6 @@ class ProviderErrorKind(StrEnum):
 
 
 PAUSING_KINDS = frozenset({ProviderErrorKind.rate_limit, ProviderErrorKind.overloaded})
-KEY_CHECK_MESSAGES = {
-    ProviderErrorKind.auth: "{provider} rejected the key",
-    ProviderErrorKind.not_found: "{provider} has no model named {model}",
-    ProviderErrorKind.bad_request: (
-        "{provider} refused the key check. "
-        "Check the key and its workspace or project settings"
-    ),
-}
 
 
 def saved_key(key: str | None) -> str | None:
@@ -141,12 +132,6 @@ class ProviderError(Exception):
 
 
 @dataclass(frozen=True)
-class KeyCheck:
-    ok: bool
-    message: str
-
-
-@dataclass(frozen=True)
 class BatchRequest:
     custom_id: str
     prompt: ClassifyPrompt
@@ -180,13 +165,7 @@ class Provider(Protocol):
         self, prompt: ClassifyPrompt, schema: type[SchemaT]
     ) -> ProviderResult[SchemaT]: ...
 
-    def check_key(self) -> KeyCheck: ...
-
     def batch_client(self) -> BatchClient | None: ...
-
-
-class ModelReply(BaseModel):
-    id: str
 
 
 def unreadable_reply(provider: ProviderName) -> ProviderError:
@@ -207,25 +186,6 @@ def provider_error(
     kind: ProviderErrorKind, message: str, header: str | None
 ) -> ProviderError:
     return ProviderError(kind, message, retry_after_seconds(kind, header))
-
-
-def rejected_key(
-    kind: ProviderErrorKind,
-    provider: str,
-    model: str,
-    body: object,
-    api_key: str | None,
-) -> KeyCheck | None:
-    template = KEY_CHECK_MESSAGES.get(kind)
-    if template is None:
-        return None
-    message = template.format(provider=provider, model=model)
-    detail = (
-        _error_detail(body, api_key) if kind is ProviderErrorKind.bad_request else None
-    )
-    if detail is not None:
-        message = f"{message}. {provider} said: {detail}"
-    return KeyCheck(ok=False, message=message)
 
 
 def status_line(status: int) -> str:

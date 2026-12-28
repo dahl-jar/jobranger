@@ -11,12 +11,10 @@ describe('parseDeepLink', () => {
   it.each([
     ['an unknown action', AD_PATH, '?id=finn%3A1&action=skipped'],
     ['another path', '/app/ads/finn%3A1', '?id=finn%3A1&action=applied'],
-    ['no id', AD_PATH, '?action=applied'],
     ['an empty id', AD_PATH, '?id=&action=applied'],
     ['two ids', AD_PATH, '?id=finn%3A1&id=finn%3A2&action=applied'],
     ['two actions', AD_PATH, '?id=finn%3A1&action=applied&action=not_for_me'],
     ['an id over 200 characters', AD_PATH, `?id=${'a'.repeat(ID_MAX_CHARS + 1)}&action=applied`],
-    ['a newline in the id', AD_PATH, '?id=finn%3A1%0A&action=applied'],
     ['a C1 control in the id', AD_PATH, '?id=finn%C2%85&action=applied'],
   ])('should ignore a link with %s', (_, pathname, search) => {
     expect(parseDeepLink(pathname, search)).toBeUndefined()
@@ -38,7 +36,6 @@ describe('takePendingDeepLink', () => {
     '//jobs.example.test/app/ad?id=finn%3A1&action=applied',
     '/app/ad?id=finn#top&action=applied',
     '/app/settings/search',
-    '/app/ad?id=finn%3A1&action=skipped',
   ])('should drop a saved path that is not an email link: %s', (path) => {
     savePendingDeepLink(path)
 

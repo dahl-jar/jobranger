@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Jobranger.Cli.Config;
 using Jobranger.Cli.Features.Providers;
 using Jobranger.Cli.Tests.Mocks;

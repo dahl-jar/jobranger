@@ -1,9 +1,7 @@
-using System.Buffers.Text;
 using System.Text;
 using Jobranger.Cli.Features.Sessions;
 using Jobranger.Cli.Tests.Mocks;
 using NSec.Cryptography;
-using SessionsEntry = Jobranger.Cli.Features.Sessions.Sessions;
 
 namespace Jobranger.Cli.Tests.Features.Sessions;
 

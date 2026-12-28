@@ -2,16 +2,12 @@ using System.Runtime.Versioning;
 using Jobranger.Cli.Storage;
 using Jobranger.Cli.Tests.Mocks;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Jobranger.Cli.Tests.Storage;
 
 [UnsupportedOSPlatform("windows")]
 public sealed class MigrationsTests : IDisposable {
-    private const int openers = 3;
-
     private static readonly Migration first = new(1, ["CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT)"]);
-    private static readonly Migration second = new(2, ["CREATE TABLE extra (id INTEGER PRIMARY KEY)"]);
 
     private readonly TempDir temp = new();
     private readonly SqliteConnection connection;

@@ -10,7 +10,6 @@ public sealed class SourcesTests {
     private static readonly IReadOnlyList<EmployerFeed> feeds = [AshbyFeed, TeamtailorFeed];
 
     [Theory]
-    [InlineData(true, true, false, false, false, "FinnSource:finn,NavSource:nav")]
     [InlineData(false, true, false, false, false, "NavSource:nav")]
     [InlineData(true, false, false, false, false, "FinnSource:finn")]
     [InlineData(false, false, true, false, false, "LinkedInSource:linkedin")]

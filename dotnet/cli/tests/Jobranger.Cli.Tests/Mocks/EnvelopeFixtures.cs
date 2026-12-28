@@ -3,8 +3,6 @@ using Jobranger.Messaging.Envelopes;
 namespace Jobranger.Cli.Tests.Mocks;
 
 internal static class EnvelopeFixtures {
-    public const string Sid = "AAAAAAAAAAAAAAAAAAAAAA";
-
     private const int version = 1;
     private const string helloKind = "hello";
     private const string dataKind = "data";

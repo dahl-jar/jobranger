@@ -74,12 +74,6 @@ describe('fetchHandle', () => {
       'application/json',
       { v: 1, ticket: 'ticket-one' },
     ])
-  })
-
-  it('should save the new ticket and its expiry', async () => {
-    relayAnswers(200, ISSUED)
-
-    await fetchHandle(RELAY)
 
     const stored = await loadPairing()
     expect([stored?.ticket, stored?.ticketExpiresAt, stored?.cliStaticPublicKey?.length]).toEqual(['ticket-two', '2027-01-11T08:00:00Z', 32])

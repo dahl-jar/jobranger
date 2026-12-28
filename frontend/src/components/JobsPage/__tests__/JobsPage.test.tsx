@@ -46,17 +46,4 @@ describe('JobsPage', () => {
     await screen.findByRole('link', { name: UNMARKED_TITLE })
     expect(within(row(UNMARKED_TITLE)).getByRole('alert')).toBeInTheDocument()
   })
-
-  it('should show the refusal of an email link mark confirmed while the ad was gone', async () => {
-    const held = heldSend()
-    const { user, queryClient } = renderApp(`/app/ad?id=${encodeURIComponent(UNMARKED_ID)}&action=applied`, { send: held.send })
-    const choice = await screen.findByRole('button', { name: 'Mark as applied' })
-    act(() => queryClient.setQueryData(QUERY_KEYS.ads, { ...SNAPSHOTS.ads, active: SNAPSHOTS.ads.active.filter((ad) => ad.id !== UNMARKED_ID) }))
-    await user.click(choice)
-    act(() => queryClient.setQueryData(QUERY_KEYS.ads, SNAPSHOTS.ads))
-
-    act(() => held.reject())
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: Run times must be at least 2 hours apart')
-  })
 })

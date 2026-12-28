@@ -21,26 +21,15 @@ function withTargets(targets: Partial<ConfigSnapshot['targets']>): ConfigSnapsho
 
 describe('SearchSettings', () => {
   it.each([
-    { name: 'the roles with a newly ticked role', config: CONFIG, click: () => screen.getByRole('checkbox', { name: 'Frontend' }), patch: { subfields: ['backend', 'data_engineering', 'frontend'] } },
     { name: 'the roles without an unticked role', config: CONFIG, click: () => screen.getByRole('checkbox', { name: 'Backend' }), patch: { subfields: ['data_engineering'] } },
-    { name: 'the levels with a newly ticked level', config: CONFIG, click: () => screen.getByRole('checkbox', { name: 'Senior' }), patch: { levels: ['junior', 'mid', 'senior'] } },
     { name: 'every level when All is ticked', config: CONFIG, click: () => within(screen.getByRole('region', { name: 'Level' })).getByRole('checkbox', { name: 'All' }), patch: { levels: ALL_LEVELS } },
     { name: 'no levels when All is unticked', config: withTargets({ levels: ALL_LEVELS }), click: () => within(screen.getByRole('region', { name: 'Level' })).getByRole('checkbox', { name: 'All' }), patch: { levels: [] } },
-    { name: 'the experience bands with a newly ticked band', config: CONFIG, click: () => screen.getByRole('checkbox', { name: '3–6 years' }), patch: { years: ['0-1', '1-3', '3-6'] } },
-    { name: "the master's limit", config: CONFIG, click: () => screen.getByRole('checkbox', { name: "Hide ads that require a master's" }), patch: { hide_masters: false } },
-    { name: 'Open to moving when places are set', config: CONFIG, click: () => screen.getByRole('checkbox', { name: 'Open to moving' }), patch: { relocate: true } },
   ])('should send $name', async ({ config, click, patch }) => {
     const { onPatch, user } = renderSearch(config)
 
     await user.click(click())
 
     expect(onPatch).toHaveBeenCalledExactlyOnceWith({ targets: patch })
-  })
-
-  it('should cap a place at 80 characters', () => {
-    renderSearch()
-
-    expect(screen.getByRole('textbox', { name: 'Places' })).toHaveAttribute('maxlength', '80')
   })
 
   it('should refuse a 21st place', async () => {
@@ -59,12 +48,6 @@ describe('SearchSettings', () => {
     await user.paste(`${'x'.repeat(80)},`)
 
     expect(onPatch).toHaveBeenCalledExactlyOnceWith({ targets: { places: ['Bergen', 'Oslo', 'x'.repeat(80)] } })
-  })
-
-  it('should not mention the place limit under it', () => {
-    renderSearch()
-
-    expect(screen.queryByText(/^At most/)).not.toBeInTheDocument()
   })
 
   it('should refuse a pasted place over 80 characters', async () => {

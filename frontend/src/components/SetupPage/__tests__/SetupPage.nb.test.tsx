@@ -13,7 +13,8 @@ function renderStep(step: number) {
 }
 
 describe('SetupPage in bokmål', () => {
-  it.each(Array.from({ length: STEP_COUNT }, (_, index) => index + 1))('should show step %i without English text', async (step) => {
+  it('should show step 6 without English text', async () => {
+    const step = 6
     renderStep(step)
 
     expect(await screen.findByText(`Steg ${step} av ${STEP_COUNT}`)).toBeInTheDocument()

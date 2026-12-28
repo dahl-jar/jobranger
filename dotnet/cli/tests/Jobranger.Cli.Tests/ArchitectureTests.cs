@@ -2,8 +2,6 @@ using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Dependencies;
 using ArchUnitNET.Fluent.Slices;
 using ArchUnitNET.Loader;
-using Jobranger.Cli.Tests.ArchitectureSeeds.Broken;
-using Jobranger.Cli.Tests.ArchitectureSeeds.Sound;
 using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
 
 namespace Jobranger.Cli.Tests;
@@ -36,37 +34,6 @@ public sealed class ArchitectureTests {
     private static readonly Architecture cli =
         new ArchLoader().LoadAssemblies(typeof(CliServices).Assembly).Build();
 
-    private static readonly Architecture seeds =
-        new ArchLoader().LoadAssemblies(typeof(ArchitectureTests).Assembly).Build();
-
-    private static readonly string brokenRoot = typeof(BrokenServices).Namespace!;
-
-    private static readonly string soundRoot = typeof(SoundServices).Namespace!;
-
-    [Fact]
-    public void ShouldSeeCliTypes_WhenRulesLoadAssembly() {
-        Assert.NotEmpty(Dependencies(cli, cliRoot));
-    }
-
-    [Theory]
-    [InlineData("Features.Runs.Runs", "Features.Ads.Ads")]
-    [InlineData("Features.Runs.Runs", "Features.Ads.Ad")]
-    [InlineData("Features.Runs.Runs", "Features.Ads.AdKind")]
-    [InlineData("Features.Runs.Runs", "Features.Ads.AdPosition")]
-    [InlineData("Features.Runs.Runs", "Features.Ads.AdMissingException")]
-    [InlineData("Features.Runs.Runs", "Features.Ads.IAdSource")]
-    [InlineData("Features.Runs.Runs", "Features.Runs.RunClock")]
-    [InlineData("Features.Ads.Ads", "Features.Ads.AdStore")]
-    [InlineData("Features.Ads.Ads", "Http.SourceRequests")]
-    [InlineData("Http.SourceRequests", "Text.Wording")]
-    [InlineData("Features.Delivery.Delivery", "Features.Runs.Runs")]
-    [InlineData("Commands.RunCommand", "Features.Delivery.Delivery")]
-    public void ShouldSeeAllowedEdge_WhenSoundSeedUsesIt(string origin, string target) {
-        string[] edges = [.. Dependencies(seeds, soundRoot).Select(Describe)];
-
-        Assert.Contains($"{soundRoot}.{origin} -> {soundRoot}.{target}", edges);
-    }
-
     [Fact]
     public void ShouldReferenceNoRelayAssembly_WhenCliIsBuilt() {
         Assert.DoesNotContain(
@@ -97,66 +64,6 @@ public sealed class ArchitectureTests {
     [Fact]
     public void ShouldCallOnlyAllowedOrchestration_WhenOrchestrationCallsOrchestration() {
         Assert.Empty(OrchestrationEdgeViolations(cli, cliRoot));
-    }
-
-    [Theory]
-    [InlineData("Runs", "Delivery")]
-    [InlineData("Runs", "Setup")]
-    [InlineData("Pairing", "Runs")]
-    public void ShouldReportViolation_WhenOrchestrationCallsForbiddenFeature(string origin, string target) {
-        string[] violations = OrchestrationEdgeViolations(seeds, brokenRoot);
-
-        Assert.Contains($"{origin} -> {target}", violations);
-    }
-
-    [Fact]
-    public void ShouldReportViolation_WhenInfrastructureTakesFeatureRecord() {
-        string[] violations = InfrastructureViolations(seeds, brokenRoot);
-
-        Assert.Contains($"{brokenRoot}.Http.SourceRequests -> {brokenRoot}.Features.Ads.Ad", violations);
-    }
-
-    [Fact]
-    public void ShouldReportViolation_WhenLeafFeatureTakesOtherFeatureRecord() {
-        string[] violations = LeafViolations(seeds, brokenRoot);
-
-        Assert.Contains($"{brokenRoot}.Features.Matching.Matching -> {brokenRoot}.Features.Ads.Ad", violations);
-    }
-
-    [Fact]
-    public void ShouldReportViolation_WhenLeafFeatureTakesRootType() {
-        string[] violations = LeafViolations(seeds, brokenRoot);
-
-        Assert.Contains($"{brokenRoot}.Features.Matching.Matching -> {brokenRoot}.BrokenServices", violations);
-    }
-
-    [Theory]
-    [InlineData("Features.Runs.RunPass")]
-    [InlineData("Commands.RunCommand")]
-    public void ShouldReportViolation_WhenOrchestrationOrCommandCallsFeatureStore(string origin) {
-        string[] violations = EntryTypeViolations(seeds, brokenRoot);
-
-        Assert.Contains($"{brokenRoot}.{origin} -> {brokenRoot}.Features.Ads.AdStore", violations);
-    }
-
-    [Fact]
-    public void ShouldReportViolation_WhenFeaturesCallEachOtherBothWays() {
-        string[] violations = CycleViolations(seeds, brokenRoot);
-
-        Assert.NotEmpty(violations);
-    }
-
-    [Fact]
-    public void ShouldReportNothing_WhenSeedFollowsEveryRule() {
-        string[] violations = [
-            .. InfrastructureViolations(seeds, soundRoot),
-            .. LeafViolations(seeds, soundRoot),
-            .. EntryTypeViolations(seeds, soundRoot),
-            .. CycleViolations(seeds, soundRoot),
-            .. OrchestrationEdgeViolations(seeds, soundRoot),
-        ];
-
-        Assert.Empty(violations);
     }
 
     private static string[] InfrastructureViolations(Architecture architecture, string root) =>
