@@ -1,0 +1,60 @@
+version: "2"
+run:
+  timeout: 5m
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - exhaustive
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - predeclared
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - thelper
+    - tparallel
+    - unconvert
+    - usestdlibvars
+    - wastedassign
+  settings:
+    errcheck:
+      check-type-assertions: true
+    gosec:
+      excludes:
+        - G104
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: exported
+          disabled: true
+        - name: package-comments
+          disabled: true
+        - name: deep-exit
+  exclusions:
+    generated: strict
+    rules:
+      - path: ^internal/config/config_file\.go$
+        linters: [gosec]
+        text: G304
+      - path: ^internal/logs/log_file\.go$
+        linters: [gosec]
+        text: G304
+      - path: _test\.go
+        linters:
+          - gosec
+          - errcheck
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      module-path: github.com/dahl-jar/jobranger/cli
+    goimports:
+      local-prefixes:
+        - github.com/dahl-jar/jobranger/cli

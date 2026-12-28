@@ -16,3 +16,7 @@ obj/
 TestResults/
 mutants/
 StrykerOutput/
+/cli/cover.out
+/cli/jobranger
+go.work
+go.work.sum
