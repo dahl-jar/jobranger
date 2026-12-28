@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { AdActions } from '@/components/AdRow/AdActions'
-import { DATED_AD } from '@/__tests__/goldenPayloads'
+import { DATED_AD } from '@/contract/__tests__/goldenPayloads'
 
 describe('AdActions', () => {
   it.each([

@@ -14,10 +14,10 @@ const ALLOWED_FEATURE_FILES = [
   QUERY_CLIENT,
 ]
 const GENERATED_FILES = ['src/**/*.gen.*']
-const PLAIN_LAYERS = ['src/helpers/**', 'src/constants/**', 'src/i18n/**', 'src/contract/**', 'src/services/**']
+const PLAIN_LAYERS = ['src/helpers/**', 'src/constants/**', 'src/displayText/**', 'src/contract/**', 'src/services/**']
 const FEATURE_TESTS = ['src/components/*/__tests__/**']
 const PLAIN_LAYER_MESSAGE =
-  'helpers, constants, i18n, contract and services import no React, hook or component: move code that needs React to src/hooks or a component folder'
+  'helpers, constants, displayText, contract and services import no React, hook or component: move code that needs React to src/hooks or a component folder'
 const HOOK_MESSAGE = 'hooks import no component: move the shared code to src/helpers or src/constants'
 const FEATURE_MESSAGE =
   "Import files outside this component folder through @/ (for example @/helpers/formatDate). Another feature's lowercase file is private: import its component file, or move the shared code to src/helpers, src/hooks or src/constants."

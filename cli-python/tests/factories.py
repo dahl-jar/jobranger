@@ -103,6 +103,10 @@ def find_messages(start: Path) -> Path:
 
 
 MESSAGES = find_messages(Path(__file__).resolve())
+CLI_FIXTURES = MESSAGES / "fixtures" / "cli"
+MATCHING = CLI_FIXTURES / "matching"
+PROVIDERS = CLI_FIXTURES / "providers"
+PROFILE_PATH = MATCHING / "profile_user.yaml"
 
 
 def targets(**overrides: object) -> Targets:
@@ -112,7 +116,7 @@ def targets(**overrides: object) -> Targets:
 
 
 def classification_payload(**overrides: object) -> dict[str, object]:
-    payload = json.loads((FIXTURES / "classification.json").read_text())
+    payload = json.loads((MATCHING / "classification.json").read_text())
     payload.update(overrides)
     return payload
 
@@ -263,7 +267,7 @@ def anthropic_client(
 def anthropic_message(
     text: str, stop_reason: str = "end_turn", **usage: object
 ) -> dict[str, object]:
-    message = json.loads((FIXTURES / "anthropic_message.json").read_text())
+    message = json.loads((PROVIDERS / "anthropic_message.json").read_text())
     message["content"][0]["text"] = text
     message["stop_reason"] = stop_reason
     message["usage"].update(usage)
@@ -289,7 +293,7 @@ def openai_client(
 def openai_completion(
     fixture: str, content: str, **choice: object
 ) -> dict[str, object]:
-    body = json.loads((FIXTURES / fixture).read_text())
+    body = json.loads((PROVIDERS / fixture).read_text())
     body["choices"][0]["message"]["content"] = content
     body["choices"][0].update(choice)
     return body

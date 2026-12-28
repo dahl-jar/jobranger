@@ -1,7 +1,7 @@
 import type { ThemeChoice } from '@/helpers/applyTheme'
 import { useTheme } from '@/hooks/useTheme'
 import styles from '@/components/ThemeSwitch/ThemeSwitch.module.css'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 import { Icon, type IconName } from '@/components/Icon/Icon'
 

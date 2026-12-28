@@ -1,4 +1,4 @@
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 
 export type SearchField = 'roles' | 'levels' | 'years' | 'hideMasters' | 'places'
 

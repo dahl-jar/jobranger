@@ -7,8 +7,8 @@ import { RunStatusLine } from '@/components/RunControls/RunStatusLine'
 import { RunNowButton } from '@/components/RunControls/RunNowButton'
 import { RunProgress } from '@/components/RunControls/RunProgress'
 import { formatClock } from '@/helpers/formatDate'
-import { expectNoEnglish } from '@/__tests__/findEnglishText'
-import { renderNorwegian } from '@/__tests__/renderWithProviders'
+import { expectNoEnglish } from '@/displayText/__tests__/findEnglishText'
+import { renderNorwegian } from '@/components/LanguageProvider/__tests__/pageWithLanguage'
 
 const progress = payloadFixtures['run.progress']
 const status = payloadFixtures['status']

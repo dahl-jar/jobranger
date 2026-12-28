@@ -12,7 +12,7 @@ import { demoSnapshots } from '@/components/DemoLayout/demoSnapshots'
 import { RelayContext } from '@/hooks/useRelay'
 import { AppShell } from '@/components/AppLayout/AppLayout'
 import { ClockContext } from '@/hooks/useClock'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import type { Language } from '@/helpers/languageChoice'
 import { useLanguage, useText } from '@/hooks/useLanguage'
 

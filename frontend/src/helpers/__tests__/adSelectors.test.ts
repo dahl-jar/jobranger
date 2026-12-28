@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ADS_SNAPSHOT, APPLIED_AD, DATED_AD } from '@/__tests__/goldenPayloads'
+import { ADS_SNAPSHOT, APPLIED_AD, DATED_AD } from '@/contract/__tests__/goldenPayloads'
 import { selectActive } from '@/helpers/adSelectors'
 
 const ids = (ads: readonly { id: string }[]) => ads.map((ad) => ad.id)

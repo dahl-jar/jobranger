@@ -1,5 +1,5 @@
 import { CommandError } from '@/services/relayCommands/commandTracker'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 
 export function describeCommandError(error: unknown, text: Messages): string {
   if (error instanceof CommandError && (error.code === 'timeout' || error.code === 'disconnected')) return text.connection.commandErrors[error.code]

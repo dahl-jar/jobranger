@@ -4,10 +4,31 @@ import type { ConnectionState } from '@/services/relayConnection/connectionStore
 import { TicketRejectedError } from '@/services/relayTransport/fetchHandle'
 import { connectHub } from '@/services/relayTransport/connectHub'
 import { RelayClient, type RelayClientDeps } from '@/services/relaySession/relayClient'
-import { FakeHub } from '@/__tests__/fakeHub'
-import { CliPeer, FakeRelay, type PeerOptions } from '@/__tests__/fakeRelay'
-import { until } from '@/__tests__/waitForAsyncWork'
-import { answerUnknownDevice, LONG_DELAY_MS, memoryStorage, storedPairing, TEST_AGENT } from '@/__tests__/relayFixtures'
+import { FakeHub } from '@/services/relayTransport/__tests__/fakeHub'
+import { until } from '@/helpers/__tests__/waitForAsyncWork'
+import { CliPeer, FakeRelay, LONG_DELAY_MS, TEST_AGENT, type PeerOptions } from '@/services/relaySession/__tests__/fakeRelay'
+import { storedPairing } from '@/services/pairingStore/__tests__/storedPairing'
+import type { SeenStorage } from '@/services/pairingStore/lastSeenStorage'
+
+function memoryStorage(): SeenStorage {
+  const entries: Record<string, string> = {}
+  return {
+    getItem: (key) => entries[key] ?? null,
+    setItem: (key, value) => {
+      entries[key] = value
+    },
+    removeItem: (key) => {
+      Reflect.deleteProperty(entries, key)
+    },
+  }
+}
+
+async function answerUnknownDevice(relay: FakeRelay, peer: CliPeer): Promise<void> {
+  await until(() => relay.events !== undefined)
+  relay.presence(true)
+  await until(() => relay.sent.length > 0)
+  peer.sendHello({ t: 'unknown_device' }, relay.sent[0]?.sid)
+}
 
 interface Options {
   peer?: PeerOptions

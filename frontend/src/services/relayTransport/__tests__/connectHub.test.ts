@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectHub } from '@/services/relayTransport/connectHub'
 import type { RelayEvents, RelayTransport } from '@/services/relayTransport/transportTypes'
-import { FakeHub } from '@/__tests__/fakeHub'
+import { FakeHub } from '@/services/relayTransport/__tests__/fakeHub'
 
 let hub: FakeHub
 let transport: RelayTransport | undefined

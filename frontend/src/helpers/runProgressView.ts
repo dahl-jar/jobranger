@@ -8,7 +8,7 @@ import type {
 } from '@/contract/payload.gen'
 import { formatClock } from '@/helpers/formatDate'
 import { formatUsd } from '@/helpers/formatUsd'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 import { SOURCE_NAMES } from '@/constants/sourceNames'
 
 export type RunMessage = RunProgress | RunFinished | RunCancelled

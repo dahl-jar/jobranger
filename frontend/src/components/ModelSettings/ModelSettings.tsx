@@ -17,7 +17,7 @@ import { SettingsFieldset } from '@/components/SettingsFieldset/SettingsFieldset
 import { SettingsGroup } from '@/components/SettingsGroup/SettingsGroup'
 import styles from '@/components/SettingsFormStyles/settingsForm.module.css'
 import { formatUsd } from '@/helpers/formatUsd'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 import { Button } from '@/components/Button/Button'
 

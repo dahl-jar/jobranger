@@ -2,10 +2,12 @@ import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { UsageSidebar } from '@/components/UsageSidebar/UsageSidebar'
 import { UsageTable } from '@/components/UsageTable/UsageTable'
-import { usage } from '@/__tests__/usage.samples'
-import { TODAY } from '@/__tests__/testClock'
-import { expectNoEnglish } from '@/__tests__/findEnglishText'
-import { renderNorwegian } from '@/__tests__/renderWithProviders'
+import { payloadFixtures } from '@/contract/fixtures.gen'
+import { TODAY } from '@/helpers/__tests__/testClock'
+import { expectNoEnglish } from '@/displayText/__tests__/findEnglishText'
+import { renderNorwegian } from '@/components/LanguageProvider/__tests__/pageWithLanguage'
+
+const usage = payloadFixtures['usage.snapshot']
 
 describe('usage in bokmål', () => {
   it.each([

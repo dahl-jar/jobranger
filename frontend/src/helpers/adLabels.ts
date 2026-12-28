@@ -1,5 +1,5 @@
 import type { ClosedAd, RoleOption, RoleType } from '@/contract/payload.gen'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 import { SOURCE_NAMES } from '@/constants/sourceNames'
 
 export function closedWhy(ad: ClosedAd, text: Messages = en): string {

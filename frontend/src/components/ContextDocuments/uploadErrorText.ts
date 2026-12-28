@@ -1,6 +1,6 @@
 import { CV_MAX_BYTES } from '@/contract/messageLimits'
 import { FILE_NAME_MAX_CHARS, type UploadReadError } from '@/components/ContextDocuments/readUploadFile'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 
 const BYTES_PER_MB = 1048576
 const MAX_UPLOAD_MB = CV_MAX_BYTES / BYTES_PER_MB

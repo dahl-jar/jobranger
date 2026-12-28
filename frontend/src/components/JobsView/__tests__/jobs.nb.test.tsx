@@ -1,12 +1,12 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AdDetail } from '@/components/AdDetailPage/AdDetail'
-import { ADS_SNAPSHOT, APPLIED_AD, CONFIG_SNAPSHOT, DATED_AD, YEARS_HIDDEN_AD } from '@/__tests__/goldenPayloads'
+import { ADS_SNAPSHOT, APPLIED_AD, CONFIG_SNAPSHOT, DATED_AD, YEARS_HIDDEN_AD } from '@/contract/__tests__/goldenPayloads'
 import { JobsView } from '@/components/JobsView/JobsView'
 import { ListTabs } from '@/components/JobTabs/ListTabs'
 import { type JobList, listCounts } from '@/helpers/adSelectors'
-import { expectNoEnglish } from '@/__tests__/findEnglishText'
-import { renderNorwegian } from '@/__tests__/renderWithProviders'
+import { expectNoEnglish } from '@/displayText/__tests__/findEnglishText'
+import { renderNorwegian } from '@/components/LanguageProvider/__tests__/pageWithLanguage'
 
 const MARK_ERROR = 'offline'
 const APPLICATIONS_TOTAL = 3

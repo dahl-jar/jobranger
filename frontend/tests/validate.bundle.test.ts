@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { findMessages } from '../build/findMessages.ts'
-import { ENVELOPE_INVALID_COUNT, GOLDEN_COUNT, PAYLOAD_INVALID_COUNT } from '../src/__tests__/fixtureCounts.ts'
+import { ENVELOPE_INVALID_COUNT, GOLDEN_COUNT, PAYLOAD_INVALID_COUNT } from '../src/contract/__tests__/fixtureCounts.ts'
 
 interface ValidateBundle {
   parsePayload(text: string): unknown

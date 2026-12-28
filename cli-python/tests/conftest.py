@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import keyring
 import pytest
-from factories import FIXTURES, ListSink, MemoryKeyring, guard_network
+from factories import CLI_FIXTURES, PROFILE_PATH, ListSink, MemoryKeyring, guard_network
 from keyring.backends import fail
 
 from jobranger import paths
@@ -55,12 +55,12 @@ def block_network() -> Iterator[None]:
 
 @pytest.fixture
 def nav_entry() -> dict[str, object]:
-    return json.loads((FIXTURES / "nav_entry.json").read_text())
+    return json.loads((CLI_FIXTURES / "sources" / "nav_entry.json").read_text())
 
 
 @pytest.fixture
 def fake_profile() -> Profile:
-    return load_profile(FIXTURES / "profile_user.yaml")
+    return load_profile(PROFILE_PATH)
 
 
 @pytest.fixture

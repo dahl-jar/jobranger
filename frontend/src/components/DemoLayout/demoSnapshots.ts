@@ -1,7 +1,7 @@
 import type { SnapshotData } from '@/hooks/useSnapshot'
 import type { ActiveAd, Application, Language, RoleId, RoleOption, UsageDay } from '@/contract/payload.gen'
 import { demoAds } from '@/helpers/demoAds'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 
 export const DEMO_TODAY = '2026-10-08'
 

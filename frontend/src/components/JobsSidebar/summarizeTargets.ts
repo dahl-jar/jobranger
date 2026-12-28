@@ -1,6 +1,6 @@
 import { LEVELS, YEAR_BANDS } from '@/constants/targetOptions'
 import type { Targets } from '@/contract/payload.gen'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 
 export interface TargetsSummary {
   level: string

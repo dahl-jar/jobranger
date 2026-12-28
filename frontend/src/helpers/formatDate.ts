@@ -1,4 +1,4 @@
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 
 const CLOCK_LOCALE = 'en-GB'
 const DAY_MS = 86_400_000

@@ -29,6 +29,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\..\..\messages\fixtures\cli\providers\**" LinkBase="TestData\Providers" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\..\messages\fixtures\cli\matching\**" LinkBase="TestData\Matching" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\..\messages\fixtures\cli\sources\**" LinkBase="TestData\Sources" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Golden\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

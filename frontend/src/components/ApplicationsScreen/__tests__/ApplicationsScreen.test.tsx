@@ -2,8 +2,8 @@ import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { QUERY_KEYS } from '@/constants/queryKeys'
 import type { ApplicationsSnapshot, ApplicationStatus } from '@/contract/payload.gen'
-import { heldSend, sentDrafts, SNAPSHOTS } from '@/__tests__/appPayloadMocks'
-import { renderApp } from '@/__tests__/appHarness'
+import { heldSend, sentDrafts, SNAPSHOTS } from '@/hooks/__tests__/appPayloadMocks'
+import { renderApp } from '@/components/App/__tests__/pairedApp'
 
 const LISTED = SNAPSHOTS.applications.applications.find((application) => !application.removed)
 const LISTED_ID = LISTED?.id ?? 0

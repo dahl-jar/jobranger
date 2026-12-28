@@ -1,7 +1,7 @@
 import styles from '@/components/RunControls/RunControls.module.css'
 import type { Status } from '@/contract/payload.gen'
 import { formatClock } from '@/helpers/formatDate'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 import { Icon } from '@/components/Icon/Icon'
 

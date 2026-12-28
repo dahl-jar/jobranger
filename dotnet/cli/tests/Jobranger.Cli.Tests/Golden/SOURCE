@@ -36,7 +36,6 @@ Golden/Prompts/user-java_project.txt
 Golden/Prompts/user-no-description.txt
 Golden/Prompts/user-two_years.txt
 Golden/Prompts/versions.json
-Golden/Requests/anthropic-schema.json
 Golden/Requests/anthropic.json
 Golden/Requests/ollama.json
 Golden/Requests/openai-schema.json

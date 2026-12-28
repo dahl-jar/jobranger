@@ -28,7 +28,6 @@ from jobranger.storage.store import Store
 
 RUN_START = datetime(2026, 10, 9, 12, 0, tzinfo=UTC)
 CLOCK_STEP = timedelta(milliseconds=1)
-PROFILE = "Matching/profile_user.yaml"
 REPLY_USAGE = Usage(calls=1, input_tokens=100, output_tokens=20, cost_usd=0.01)
 NULL_TEXT = "NULL"
 COLUMN_SEPARATOR = "|"
@@ -131,12 +130,12 @@ def table_rows(db_path: Path, queries: dict[str, str]) -> dict[str, list[str]]:
         connection.close()
 
 
-def run(inputs: Path, work: Path) -> dict[str, object]:
+def run(inputs: Path, work: Path, profile_path: Path) -> dict[str, object]:
     for variable in DIR_VARIABLES:
         os.environ[variable] = str(work / variable.lower())
     pin_clocks()
     config = load_config(inputs / "config.yaml")
-    profile = config.profile.model_copy(update={"path": inputs.parent / PROFILE})
+    profile = config.profile.model_copy(update={"path": profile_path})
     config = config.model_copy(update={"profile": profile})
     replies = json.loads((inputs / "replies.json").read_text(encoding="utf-8"))
     db_path = work / "jobranger.db"
@@ -171,10 +170,11 @@ def run(inputs: Path, work: Path) -> dict[str, object]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Write the Python run pass golden")
     parser.add_argument("--inputs", type=Path, required=True)
+    parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="jobranger-run-pass-") as temp:
-        rows = run(args.inputs, Path(temp))
+        rows = run(args.inputs, Path(temp), args.profile)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(
         json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

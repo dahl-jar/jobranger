@@ -22,7 +22,7 @@ internal static class ProviderFixtures {
 
     public static ClassifyPrompt Prompt { get; } = LoadPrompt();
 
-    public static JsonObject AnthropicSchema => Node(Golden("anthropic-schema.json")).AsObject();
+    public static JsonObject AnthropicSchema => Node(MatchingFixtures.GoldenText("Schemas", "anthropic.json")).AsObject();
 
     public static JsonObject OpenAISchema => Node(Golden("openai-schema.json")).AsObject();
 

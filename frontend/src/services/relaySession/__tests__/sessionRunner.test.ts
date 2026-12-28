@@ -7,8 +7,9 @@ import { splitMessage } from '@/services/relayMessages/splitMessage'
 import { generateWebKeys } from '@/services/pairingStore/pairingStorage'
 import type { PaceClock } from '@/services/relayTransport/sendPacer'
 import { RESTART_BACKOFF_MS, SessionRunner, type SessionEvent } from '@/services/relaySession/sessionRunner'
-import { CliPeer, FakeRelay, type PeerOptions, TEST_CHANNEL } from '@/__tests__/fakeRelay'
-import { flush, until } from '@/__tests__/waitForAsyncWork'
+import { flush, until } from '@/helpers/__tests__/waitForAsyncWork'
+import { CliPeer, FakeRelay, type PeerOptions } from '@/services/relaySession/__tests__/fakeRelay'
+import { TEST_CHANNEL } from '@/services/pairingStore/__tests__/storedPairing'
 
 const STATUS = JSON.stringify(payloadFixtures.status)
 const MS = 1000

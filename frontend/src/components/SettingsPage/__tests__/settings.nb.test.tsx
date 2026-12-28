@@ -15,11 +15,11 @@ import { ProfileSettings } from '@/components/ProfileSettings/ProfileSettings'
 import { ReplaceKeyForm } from '@/components/ModelSettings/ReplaceKeyForm'
 import { SaveResultLine } from '@/components/SettingsPage/SaveResultLine'
 import { SearchSettings } from '@/components/SearchSettings/SearchSettings'
-import { TODAY } from '@/__tests__/testClock'
+import { TODAY } from '@/helpers/__tests__/testClock'
 import { SettingsLayout } from '@/components/SettingsPage/SettingsLayout'
 import { SETTINGS_SECTIONS } from '@/constants/settingsSections'
-import { expectNoEnglish } from '@/__tests__/findEnglishText'
-import { renderNorwegian, renderNorwegianRoutes } from '@/__tests__/renderWithProviders'
+import { expectNoEnglish } from '@/displayText/__tests__/findEnglishText'
+import { renderNorwegian, renderNorwegianRoutes } from '@/components/LanguageProvider/__tests__/pageWithLanguage'
 
 const CONFIG = payloadFixtures['config.snapshot']
 const MODELS = payloadFixtures['models.snapshot']

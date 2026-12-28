@@ -14,7 +14,7 @@ import { RunProgress } from '@/components/RunControls/RunProgress'
 import { runCounts, runTitle, type RunView } from '@/helpers/runProgressView'
 import { useEditsDisabled } from '@/hooks/useEditsDisabled'
 import { formatClock } from '@/helpers/formatDate'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 
 type RunStartDraft = Omit<RunStart, 'id'>

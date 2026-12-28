@@ -126,8 +126,8 @@ def export_prompts(inputs: Path, out: Path) -> None:
     write_text(out / "Prompts" / "user-no-description.txt", prompt.user)
 
 
-def export_profile(inputs: Path, out: Path) -> None:
-    profile = load_profile(inputs / "profile_dated.yaml")
+def export_profile(path: Path, out: Path) -> None:
+    profile = load_profile(path)
     write_text(out / "Profiles" / "profile-dated.txt", profile_text(profile))
 
 
@@ -203,10 +203,11 @@ def export_cases(inputs: Path, out: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--inputs", type=Path, required=True)
+    parser.add_argument("--dated-profile", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     arguments = parser.parse_args()
     export_prompts(arguments.inputs, arguments.out)
-    export_profile(arguments.inputs, arguments.out)
+    export_profile(arguments.dated_profile, arguments.out)
     export_schemas(arguments.out)
     export_cases(arguments.inputs, arguments.out)
 

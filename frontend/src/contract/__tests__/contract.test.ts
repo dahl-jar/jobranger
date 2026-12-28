@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ENVELOPE_INVALID_COUNT, PAYLOAD_INVALID_COUNT } from '@/__tests__/fixtureCounts'
+import { ENVELOPE_INVALID_COUNT, PAYLOAD_INVALID_COUNT } from '@/contract/__tests__/fixtureCounts'
 import { envelopeFixtures, payloadFixtures } from '../fixtures.gen'
 import { CIPHERTEXT_B64_MAX_CHARS, GCM_TAG_BYTES, HELLO_MAX_BYTES, MAX_INTEGER_DIGITS, MAX_JSON_DEPTH } from '../messageLimits'
 import { ContractError, parseEnvelope, parsePayload } from '../parseMessage'

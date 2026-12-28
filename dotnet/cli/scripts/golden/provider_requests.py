@@ -8,7 +8,7 @@ import anthropic
 import httpx2
 import openai
 from jobranger.matching.assessment import AdAssessment
-from jobranger.providers.anthropic import AnthropicProvider, _output_config
+from jobranger.providers.anthropic import AnthropicProvider
 from jobranger.providers.base import ClassifyPrompt
 from jobranger.providers.openai_compat import OpenAICompatProvider, base_url_for
 from jobranger.providers.prices import spec_for
@@ -96,8 +96,6 @@ def main() -> None:
     out: Path = arguments.out
     out.mkdir(parents=True, exist_ok=True)
     (out / "anthropic.json").write_bytes(anthropic_body(prompt))
-    anthropic_schema = _output_config(AdAssessment, None)["format"]["schema"]
-    write_json(out / "anthropic-schema.json", anthropic_schema)
     for kind in COMPAT_MODELS:
         body = compat_body(kind, prompt)
         (out / f"{kind}.json").write_bytes(body)

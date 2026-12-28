@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { sentDrafts, SNAPSHOTS } from '@/__tests__/appPayloadMocks'
-import { renderApp } from '@/__tests__/appHarness'
+import { sentDrafts, SNAPSHOTS } from '@/hooks/__tests__/appPayloadMocks'
+import { renderApp } from '@/components/App/__tests__/pairedApp'
 
 const UNMARKED_ID = SNAPSHOTS.ads.active.find((ad) => ad.mark === null)?.id ?? ''
 

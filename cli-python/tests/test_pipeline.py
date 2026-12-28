@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import httpx
 import pytest
 from factories import (
-    FIXTURES,
+    PROFILE_PATH,
     FakeProvider,
     ListSink,
     make_ad,
@@ -43,14 +43,14 @@ if TYPE_CHECKING:
 
 NO_SOURCES = SourcesConfig(nav=False, employers=False, finn=False, linkedin=False)
 CONFIG = AppConfig(
-    profile=ProfileRef(path=FIXTURES / "profile_user.yaml"),
+    profile=ProfileRef(path=PROFILE_PATH),
     targets=targets(),
     sources=NO_SOURCES,
 )
 DEFAULT_SYSTEM = build_system(
     DEFAULT_TEXT,
     limit_rules(CONFIG.targets.limits),
-    load_profile(FIXTURES / "profile_user.yaml"),
+    load_profile(PROFILE_PATH),
 )
 VERSION = assessment_version(DEFAULT_SYSTEM)
 

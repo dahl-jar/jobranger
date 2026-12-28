@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 
 import pytest
-from factories import FAKE_VERSION, FIXTURES, targets
+from factories import FAKE_VERSION, MATCHING, targets
 from record_matching_replies import LIMITS, case_ad
 
 from jobranger.ads.models import Ad
@@ -13,8 +13,8 @@ from jobranger.matching.classify import Classification, to_classification
 from jobranger.matching.profile import Profile, education_ids, evidence_ids
 from jobranger.matching.rules import is_reportable
 
-CASES = json.loads((FIXTURES / "matching_cases.json").read_text(encoding="utf-8"))
-REPLIES = json.loads((FIXTURES / "matching_replies.json").read_text(encoding="utf-8"))
+CASES = json.loads((MATCHING / "matching_cases.json").read_text(encoding="utf-8"))
+REPLIES = json.loads((MATCHING / "matching_replies.json").read_text(encoding="utf-8"))
 CLASSIFICATION_FIELDS = ("label", "requires_master", "is_programming_job")
 MATCH_FIELDS = ("is_low_code", "required_experience_years")
 

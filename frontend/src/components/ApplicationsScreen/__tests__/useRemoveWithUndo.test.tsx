@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { foundApplication, handApplication } from '@/__tests__/testData'
+import { foundApplication, handApplication } from '@/components/ApplicationsScreen/__tests__/sampleApplications'
 import { UNDO_WINDOW_MS, useRemoveWithUndo } from '@/components/ApplicationsScreen/useRemoveWithUndo'
 
 function setVisibility(state: DocumentVisibilityState) {

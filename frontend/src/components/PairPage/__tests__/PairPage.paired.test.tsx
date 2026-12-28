@@ -9,9 +9,10 @@ import { PairPage } from '@/components/PairPage/PairPage'
 import { PairingDepsContext } from '@/components/PairPage/pairingDepsContext'
 import { clearPairing, loadPairing, savePairing } from '@/services/pairingStore/pairingStorage'
 import { RelayDepsContext } from '@/hooks/useRelay'
-import { CliPeer, FakeRelay } from '@/__tests__/fakeRelay'
-import { flush } from '@/__tests__/waitForAsyncWork'
-import { relayDeps, storedPairing, TEST_AGENT } from '@/__tests__/relayFixtures'
+import { flush } from '@/helpers/__tests__/waitForAsyncWork'
+import { CliPeer, FakeRelay, TEST_AGENT } from '@/services/relaySession/__tests__/fakeRelay'
+import { relayDeps } from '@/components/RelayProvider/__tests__/fakeRelayConnection'
+import { storedPairing } from '@/services/pairingStore/__tests__/storedPairing'
 
 const QUICK_MS = 500
 const OTHER_CHANNEL = 'b3RoZXItY2hhbm5lbC1vdGhlci1jaGFubmVsLW90aGVy'

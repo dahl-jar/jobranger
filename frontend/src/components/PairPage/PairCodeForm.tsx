@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon/Icon'
 import { PAIR_CODE_LENGTH } from '@/components/PairPage/pairCodeFormat'
 import styles from '@/components/PairPage/PairPage.module.css'
 import type { EndReason, FormError } from '@/components/PairPage/pairingReducer'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 
 const CODE_MAX_LENGTH = PAIR_CODE_LENGTH + 1

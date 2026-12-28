@@ -1,8 +1,8 @@
 import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { routes } from '@/components/App/router'
-import { renderRoutes } from '@/__tests__/renderWithProviders'
-import { IMPORT_FAILURE, stubLocation } from '@/__tests__/stubBrowserApis'
+import { renderRoutes } from '@/components/LanguageProvider/__tests__/pageWithLanguage'
+import { IMPORT_FAILURE, stubLocation } from '@/helpers/__tests__/stubBrowserApis'
 
 vi.mock('@/components/SetupPage/SetupPage', () => {
   throw new TypeError(IMPORT_FAILURE)

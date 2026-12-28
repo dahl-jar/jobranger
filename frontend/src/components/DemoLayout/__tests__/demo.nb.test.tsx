@@ -2,11 +2,11 @@ import { screen } from '@testing-library/react'
 import { describe, it } from 'vitest'
 import { routes } from '@/components/App/router'
 import { demoSnapshots } from '@/components/DemoLayout/demoSnapshots'
-import { nb } from '@/i18n/nb'
-import { stubDialogs } from '@/__tests__/stubDialogs'
-import { expectNoEnglish } from '@/__tests__/findEnglishText'
-import { renderNorwegianRoutes } from '@/__tests__/renderWithProviders'
-import { warmRoutes } from '@/__tests__/warmRoutes'
+import { nb } from '@/displayText/nb'
+import { stubDialogs } from '@/components/DemoLayout/__tests__/stubDialogs'
+import { expectNoEnglish } from '@/displayText/__tests__/findEnglishText'
+import { renderNorwegianRoutes } from '@/components/LanguageProvider/__tests__/pageWithLanguage'
+import { warmRoutes } from '@/components/App/__tests__/warmRoutes'
 
 const SAMPLE = demoSnapshots('nb', nb)
 const MACHINE_TEXTS = [

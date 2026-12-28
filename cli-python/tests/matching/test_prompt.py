@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from factories import FAKE_LIMITS, FIXTURES, GUIDANCE, targets
+from factories import FAKE_LIMITS, FIXTURES, GUIDANCE, PROFILE_PATH, targets
 
 from jobranger.matching.guidance import DEFAULT_TEXT, guidance_path, save_guidance
 from jobranger.matching.profile import Profile, profile_text
@@ -62,9 +62,7 @@ def test_should_read_saved_guidance_into_system(
 ) -> None:
     monkeypatch.setenv("JOBRANGER_CONFIG_DIR", str(tmp_path))
     save_guidance(guidance_path(), GUIDANCE)
-    config = AppConfig(
-        profile=ProfileRef(path=FIXTURES / "profile_user.yaml"), targets=targets()
-    )
+    config = AppConfig(profile=ProfileRef(path=PROFILE_PATH), targets=targets())
 
     system = system_for(config, fake_profile)
 

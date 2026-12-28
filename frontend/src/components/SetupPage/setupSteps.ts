@@ -1,6 +1,6 @@
 import type { TerminalLine } from '@/components/SetupPage/Terminal'
 import { demoAds, DEMO_PAIR_CODE, type DemoAd } from '@/helpers/demoAds'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 
 export type SetupStepId = 'install' | 'model' | 'cv' | 'limits' | 'delivery' | 'dryRun' | 'pair' | 'schedule'
 

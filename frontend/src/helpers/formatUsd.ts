@@ -1,4 +1,4 @@
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 
 const SMALLEST_SHOWN = 0.01
 const CENT_DIGITS = 2

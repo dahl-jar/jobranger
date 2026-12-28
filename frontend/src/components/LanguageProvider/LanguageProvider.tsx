@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 import { initialLanguage, LANGUAGE_STORAGE_KEY, saveLanguage, type Language } from '@/helpers/languageChoice'
 import { LanguageContext } from '@/hooks/useLanguage'
-import { nb } from '@/i18n/nb'
+import { nb } from '@/displayText/nb'
 
 const MESSAGES: Record<Language, Messages> = { en, nb }
 

@@ -9,9 +9,10 @@ import { PairingDepsContext } from '@/components/PairPage/pairingDepsContext'
 import { clearPairing } from '@/services/pairingStore/pairingStorage'
 import { createQueryClient } from '@/components/App/createQueryClient'
 import { RelayDepsContext } from '@/hooks/useRelay'
-import { CLAIM_OK, relayDeps, TEST_AGENT } from '@/__tests__/relayFixtures'
-import { CliPeer, FakeRelay } from '@/__tests__/fakeRelay'
-import { until } from '@/__tests__/waitForAsyncWork'
+import { until } from '@/helpers/__tests__/waitForAsyncWork'
+import { CLAIM_OK } from '@/components/PairPage/__tests__/successfulClaim'
+import { relayDeps } from '@/components/RelayProvider/__tests__/fakeRelayConnection'
+import { CliPeer, FakeRelay, TEST_AGENT } from '@/services/relaySession/__tests__/fakeRelay'
 
 async function renderPair() {
   const relay = new FakeRelay()

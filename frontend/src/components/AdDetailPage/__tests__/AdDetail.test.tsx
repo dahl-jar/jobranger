@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { AdDetail } from '@/components/AdDetailPage/AdDetail'
-import { ADS_SNAPSHOT, CONFIG_SNAPSHOT, DATED_AD } from '@/__tests__/goldenPayloads'
+import { ADS_SNAPSHOT, CONFIG_SNAPSHOT, DATED_AD } from '@/contract/__tests__/goldenPayloads'
 
 describe('AdDetail', () => {
   it("should link Open on source to the ad's own URL", () => {

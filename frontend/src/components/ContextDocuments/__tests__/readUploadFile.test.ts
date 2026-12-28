@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { decodeBase64 } from '@/__tests__/settings.samples'
 import { readUploadFile } from '@/components/ContextDocuments/readUploadFile'
 
 const LONGER_THAN_ONE_CHUNK = 0x8000 + 3
+
+function decodeBase64(text: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
+}
 
 describe('readUploadFile', () => {
   it('should read a file longer than one chunk', async () => {

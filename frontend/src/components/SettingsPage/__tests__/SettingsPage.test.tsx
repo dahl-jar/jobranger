@@ -2,9 +2,9 @@ import { act, screen } from '@testing-library/react'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { QUERY_KEYS } from '@/constants/queryKeys'
 import type { ConfigSnapshot } from '@/contract/payload.gen'
-import { heldSend, sentDrafts, SNAPSHOTS } from '@/__tests__/appPayloadMocks'
-import { renderApp } from '@/__tests__/appHarness'
-import { drainTurns } from '@/__tests__/waitForAsyncWork'
+import { heldSend, sentDrafts, SNAPSHOTS } from '@/hooks/__tests__/appPayloadMocks'
+import { renderApp } from '@/components/App/__tests__/pairedApp'
+import { drainTurns } from '@/helpers/__tests__/waitForAsyncWork'
 
 const MACHINE_CONFIG: ConfigSnapshot = { ...SNAPSHOTS.config, targets: { ...SNAPSHOTS.config.targets, levels: ['lead'] } }
 

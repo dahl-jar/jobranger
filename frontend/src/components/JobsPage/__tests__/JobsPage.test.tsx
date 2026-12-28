@@ -2,8 +2,8 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { QUERY_KEYS } from '@/constants/queryKeys'
 import type { ConfigSnapshot } from '@/contract/payload.gen'
-import { heldSend, sentDrafts, SNAPSHOTS } from '@/__tests__/appPayloadMocks'
-import { renderApp } from '@/__tests__/appHarness'
+import { heldSend, sentDrafts, SNAPSHOTS } from '@/hooks/__tests__/appPayloadMocks'
+import { renderApp } from '@/components/App/__tests__/pairedApp'
 
 const UNMARKED = SNAPSHOTS.ads.active.find((ad) => ad.mark === null) ?? SNAPSHOTS.ads.active[0]
 const UNMARKED_ID = UNMARKED?.id ?? ''

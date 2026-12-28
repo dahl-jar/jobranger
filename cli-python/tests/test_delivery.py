@@ -5,14 +5,14 @@ import logging
 import time
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import httpx
 import keyring
 import pytest
 from factories import (
-    FIXTURES,
+    PROFILE_PATH,
     MemoryKeyring,
     make_ad,
     make_match,
@@ -52,7 +52,7 @@ if TYPE_CHECKING:
 
 NOW = datetime(2026, 10, 9, 3, 0, tzinfo=UTC)
 CONFIG = AppConfig(
-    profile=ProfileRef(path=FIXTURES / "profile_user.yaml"),
+    profile=ProfileRef(path=PROFILE_PATH),
     targets=targets(),
     notify=NotifyConfig(website=False, email=RESEND_EMAIL),
 )
@@ -60,7 +60,7 @@ VERSION = assessment_version(
     build_system(
         DEFAULT_TEXT,
         limit_rules(CONFIG.targets.limits),
-        load_profile(FIXTURES / "profile_user.yaml"),
+        load_profile(PROFILE_PATH),
     )
 )
 
@@ -191,9 +191,3 @@ def test_should_log_failure_category_and_status(
         {"failure": "resend_rejected", "status": 422, "error_type": "EmailError"},
         False,
     )
-
-
-class _FrozenDatetime(datetime):
-    @classmethod
-    def now(cls, tz: tzinfo | None = None) -> _FrozenDatetime:
-        return cls.fromisoformat(NOW.isoformat())

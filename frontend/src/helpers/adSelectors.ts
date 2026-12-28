@@ -7,7 +7,7 @@ import type {
   Mark,
   YearBand,
 } from '@/contract/payload.gen'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 
 export type JobList = 'today' | 'active' | 'hidden' | 'closed' | 'all'
 

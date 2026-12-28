@@ -3,8 +3,7 @@ import { createStore, get } from 'idb-keyval'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchHandle, RelayUnreachableError, TicketRejectedError } from '@/services/relayTransport/fetchHandle'
 import { clearPairing, loadPairing, savePairing, type StoredPairing } from '@/services/pairingStore/pairingStorage'
-import { TEST_CHANNEL } from '@/__tests__/fakeRelay'
-import { storedPairing } from '@/__tests__/relayFixtures'
+import { TEST_CHANNEL, storedPairing } from '@/services/pairingStore/__tests__/storedPairing'
 
 const race = vi.hoisted(() => ({ armed: false }))
 

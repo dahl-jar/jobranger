@@ -2,8 +2,8 @@ import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { SetupPage } from '@/components/SetupPage/SetupPage'
 import { setupSteps } from '@/components/SetupPage/setupSteps'
-import { expectNoEnglish } from '@/__tests__/findEnglishText'
-import { renderNorwegianRoutes } from '@/__tests__/renderWithProviders'
+import { expectNoEnglish } from '@/displayText/__tests__/findEnglishText'
+import { renderNorwegianRoutes } from '@/components/LanguageProvider/__tests__/pageWithLanguage'
 
 const SITE_PAIR_URL = 'https://site-host.example/pair'
 const STEP_COUNT = setupSteps(SITE_PAIR_URL).length

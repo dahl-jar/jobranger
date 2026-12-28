@@ -1,15 +1,15 @@
 import 'fake-indexeddb/auto'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { routes } from '@/components/App/router'
-import { preloadLazyRoutes } from '@/__tests__/lazyRoutes'
-import { renderRoutes } from '@/__tests__/renderWithProviders'
+import { warmRoutes } from '@/components/App/__tests__/warmRoutes'
+import { renderRoutes } from '@/components/LanguageProvider/__tests__/pageWithLanguage'
 
 const LANDING_HEADLINE = 'jobranger checks Norwegian software and data engineering ads against your CV.'
 
 describe('routes', () => {
-  beforeAll(() => preloadLazyRoutes(routes))
+  warmRoutes(routes)
 
   it('should give every landing nav link a section to land on', async () => {
     renderRoutes(routes, '/')

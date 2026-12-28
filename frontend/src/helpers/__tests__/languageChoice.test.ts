@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { initialLanguage, saveLanguage } from '@/helpers/languageChoice'
-import { blockStorage } from '@/__tests__/stubBrowserApis'
+import { blockStorage } from '@/helpers/__tests__/stubBrowserApis'
 
 describe('initialLanguage', () => {
   it('should follow the browser language when storage is blocked', () => {
