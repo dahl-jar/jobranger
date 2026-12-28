@@ -9,6 +9,8 @@ Each app has a README.md with its build and test commands:
 - [gateway](gateway/README.md): the Cloudflare Worker in front of the relay
 - [messages](messages/README.md): the schemas, fixtures and codegen every app tests against. The C# messaging library is in `dotnet/messages`.
 
+The [Go CLI](cli/) is in development while releases ship the C# CLI. From `cli/`, run `go test -count=1 ./...` and `bash scripts/build-linux.sh`.
+
 The root holds what more than one app uses: `.editorconfig`, `.gitattributes` and `.gitignore`. `dotnet/` holds cli, relay, the C# messaging library and their shared build files.
 
 The tests of each app run with the commands in its README. [messages](messages/README.md) has the commands that regenerate the message code and check it for drift.
