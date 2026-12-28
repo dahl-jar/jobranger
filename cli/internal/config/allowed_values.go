@@ -164,6 +164,7 @@ func ollamaRoot(value string) (string, bool) {
 }
 
 func invalidHost(host string) bool {
+	host = normalizeHostDots(host)
 	return strings.ContainsAny(host, "[]:") || strings.HasPrefix(host, ".") || strings.Contains(host, "..")
 }
 

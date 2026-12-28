@@ -23,12 +23,18 @@ func nonASCII(char rune) bool {
 	return char > unicode.MaxASCII
 }
 
+var hostDots = strings.NewReplacer("\u3002", ".", "\uff0e", ".", "\uff61", ".")
+
+func normalizeHostDots(host string) string {
+	return hostDots.Replace(host)
+}
+
 func domain(value string) bool {
 	if strings.IndexFunc(value, func(char rune) bool { return unicode.IsSpace(char) || unicode.IsControl(char) }) >= 0 {
 		return false
 	}
 	if strings.IndexFunc(value, nonASCII) >= 0 {
-		for label := range strings.SplitSeq(value, ".") {
+		for label := range strings.SplitSeq(normalizeHostDots(value), ".") {
 			if strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
 				return false
 			}

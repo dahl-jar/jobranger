@@ -217,6 +217,9 @@ func TestShouldRejectInvalidOllamaHost(t *testing.T) {
 		{"should reject leading dot", "http://.a"},
 		{"should reject empty inner label", "http://user@a..b"},
 		{"should reject two trailing dots", "http://a.."},
+		{"should reject leading halfwidth dot", "http://\uff61a"},
+		{"should reject adjacent fullwidth dots", "http://a\uff0e\uff0eb"},
+		{"should reject mixed trailing dots", "http://a.\u3002"},
 		{"should reject percent in hostname", "http://ho%st"},
 		{"should reject lone dot", "http://."},
 	} {
@@ -265,6 +268,8 @@ func TestShouldAcceptInternationalMailHosts(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, address, smtp string }{
 		{"should accept international letters", "a@blå.no", "smtps://[::1]:465/"},
+		{"should preserve international label separators", "a@ü\u3002no", "smtp://é\u3002no"},
+		{"should preserve wide dots between ASCII labels", "a@ab\u3002no", "smtp://ab\u3002no"},
 		{"should allow inner hyphens", "a@ab--cd.test", "smtp://12--34.test"},
 		{"should keep ASCII labels literal", "a@xn--a.test", "SMTP://ab--cd.test"},
 		{"should map international labels with hyphens", "a@ß--x.test", "smtp://bé--x.test"},
@@ -289,6 +294,7 @@ func TestShouldRejectInvalidMailHosts(t *testing.T) {
 		{"should reject underscore and zero port", "a@bad_host", "smtp://host:0"},
 		{"should reject long s in SMTP scheme", "a@bad_host", "ſmtp://host"},
 		{"should reject outer hyphens", "a@ab--.test", "smtp://-ab.test"},
+		{"should reject hyphens beside wide dots", "a@bücher-\u3002no", "smtp://blå\u3002-é.no"},
 		{"should reject empty labels", "a@a..test", "smtp://a..test"},
 		{"should reject oversized labels", "a@" + strings.Repeat("a", 64), "smtp://" + strings.Repeat("abc.", 63) + "ab"},
 	} {
