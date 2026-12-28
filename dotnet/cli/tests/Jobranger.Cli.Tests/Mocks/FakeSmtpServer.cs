@@ -42,11 +42,6 @@ internal sealed class FakeSmtpServer : IAsyncDisposable {
         await PlayAsync(session, [startTls], beforeAnswer);
     });
 
-    public static async Task HelloAsync(FakeSmtpSession session, params string[] extensions) {
-        await session.ReadLineAsync();
-        await session.SendAsync(HelloReply(extensions));
-    }
-
     public string Url(string scheme) => $"{scheme}://127.0.0.1:{Port}";
 
     public string DecodedLogin() {

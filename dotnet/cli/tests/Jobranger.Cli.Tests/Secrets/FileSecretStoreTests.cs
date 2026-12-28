@@ -22,7 +22,6 @@ public sealed class FileSecretStoreTests : IDisposable {
     [InlineData($"{{\"{SecretFixtures.SecretName}\": \"{SecretFixtures.FileValue}\"", "not UTF-8 JSON")]
     [InlineData("[]", "not a JSON object of strings")]
     [InlineData($"{{\"{SecretFixtures.SecretName}\": 1234}}", "not a JSON object of strings")]
-    [InlineData($"{{\"{SecretFixtures.SecretName}\": \"sk-fake-\u00ff-1234\"}}", "not UTF-8 JSON")]
     [InlineData($"{{\"{SecretFixtures.SecretName}\": \"\\ud800\"}}", "not UTF-8 JSON")]
     public void ShouldNameReason_WhenSecretsFileIsDamaged(string content, string reason) {
         File.WriteAllText(file.Path, content, Encoding.Latin1);

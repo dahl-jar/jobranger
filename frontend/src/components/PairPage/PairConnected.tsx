@@ -5,7 +5,7 @@ import { Icon } from '@/components/Icon/Icon'
 import styles from '@/components/PairPage/PairPage.module.css'
 import type { Status } from '@/contract/payload.gen'
 import { formatClock, formatDate } from '@/helpers/formatDate'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 
 const CONNECTED_ICON_SIZE = 18

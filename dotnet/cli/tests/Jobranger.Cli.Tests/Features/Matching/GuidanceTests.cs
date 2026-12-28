@@ -38,11 +38,4 @@ public sealed class GuidanceTests : IDisposable {
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
     }
-
-    [Fact]
-    public void ShouldWriteGuidanceFilePrivate_WhenReset() {
-        MatchingEntry.ResetGuidance(path, NullLogger.Instance);
-
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
-    }
 }

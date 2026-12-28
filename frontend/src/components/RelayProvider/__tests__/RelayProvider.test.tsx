@@ -8,9 +8,10 @@ import { payloadFixtures } from '@/contract/fixtures.gen'
 import type { Payload } from '@/contract/payload.gen'
 import { RelayDepsContext, useConnection, useRelay } from '@/hooks/useRelay'
 import { RelayProvider } from '@/components/RelayProvider/RelayProvider'
-import { CliPeer, FakeRelay } from '@/__tests__/fakeRelay'
-import { until } from '@/__tests__/waitForAsyncWork'
-import { relayDeps, storedPairing } from '@/__tests__/relayFixtures'
+import { until } from '@/helpers/__tests__/waitForAsyncWork'
+import { CliPeer, FakeRelay } from '@/services/relaySession/__tests__/fakeRelay'
+import { relayDeps } from '@/components/RelayProvider/__tests__/fakeRelayConnection'
+import { storedPairing } from '@/services/pairingStore/__tests__/storedPairing'
 
 const ADS = payloadFixtures['ads.snapshot']
 

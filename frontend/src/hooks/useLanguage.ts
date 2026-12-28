@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 import type { Language } from '@/helpers/languageChoice'
 
 interface LanguageContextValue {

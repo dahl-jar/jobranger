@@ -34,13 +34,6 @@ public sealed class SessionTableTests : IDisposable {
         Assert.Throws<InvalidOperationException>(() => sessions.Seal(peer.Sid, Encoding.UTF8.GetBytes(frame)));
     }
 
-    [Fact]
-    public void ShouldRefuseEstablish_WhenSessionWasOffered() {
-        Complete(CommitRoute.Offer);
-
-        Assert.Throws<InvalidOperationException>(() => sessions.Establish(peer.Sid));
-    }
-
     private static CommitRoute Offer(HelloSteps.Commit commit) => CommitRoute.Offer;
 
     private void Offered(CommitRoute route) {

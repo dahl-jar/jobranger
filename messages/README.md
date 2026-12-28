@@ -9,9 +9,9 @@ bash messages/generate.sh
 git diff --exit-code
 ```
 
-All three stacks test the same fixtures. Every golden in `messages/fixtures/envelope` and `messages/fixtures/payload` must pass its schema, and every file in `envelope-invalid` and `payload-invalid` must fail.
+The C# messaging tests check every payload fixture against the schema, while the frontend tests check every envelope fixture and selected payload fixtures.
 
-The cli-python tests cover the schemas, decoders, limits and fixtures:
+The cli-python tests check fixture consistency and fail when messages exceed size limits. They also fail if the frontend and CLI disagree on shared limits:
 
 ```bash
 uv --directory cli-python run pytest tests/contract
@@ -29,7 +29,7 @@ The C# messaging library tests cover the envelope rules, proofs, limits and the 
 (cd dotnet && dotnet test --project messages/tests/Jobranger.Messaging.Tests -c Release)
 ```
 
-Every schema guard needs one invalid fixture in `messages/fixtures/payload-invalid` or `messages/fixtures/envelope-invalid`. The fixture changes one leaf of its golden, so the guard is the only reason it fails. Name it `<type>.<rule>.json`. A new fixture also raises the counts in `frontend/src/__tests__/fixtureCounts.ts`. An envelope fixture raises the count in `ShouldFindEveryInvalidFixture` in `Jobranger.Messaging.Tests`, and a payload fixture raises the counts in `ShouldFindEveryPayloadFixture_WhenFixturesAreLinked`.
+Every schema guard needs one invalid fixture in `messages/fixtures/payload-invalid` or `messages/fixtures/envelope-invalid`. The fixture changes one leaf of its golden, so the guard is the only reason it fails. Name it `<type>.<rule>.json`. An envelope fixture raises the count in `ShouldFindEveryInvalidFixture` in `Jobranger.Messaging.Tests`, and a payload fixture raises the counts in `ShouldFindEveryPayloadFixture_WhenFixturesAreLinked`.
 
 Mutation runs scoped to the contract code:
 

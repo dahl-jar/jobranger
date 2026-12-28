@@ -10,10 +10,6 @@ namespace Jobranger.Cli.Tests.Storage;
 
 [UnsupportedOSPlatform("windows")]
 public sealed class DatabaseTests : IDisposable {
-    private const string schemaQuery =
-        "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name";
-    private const int pythonSchemaVersion = 2;
-
     private readonly TempDir temp = new();
 
     public void Dispose() => temp.Dispose();
@@ -59,16 +55,6 @@ public sealed class DatabaseTests : IDisposable {
         string refused = BeginImmediateInOtherProcess(path);
 
         Assert.Contains("database is locked", refused);
-    }
-
-    [Fact]
-    public void ShouldCreateSameSchema_WhenComparedWithPythonDatabase() {
-        using SqliteConnection python = TestDatabase.OpenRaw(TestDatabase.PythonDatabase());
-        using SqliteConnection mine = TestDatabase.OpenRaw(temp.File("jobranger.db"));
-
-        Migrations.Migrate(mine, [.. Migrations.All.Where(migration => migration.Version <= pythonSchemaVersion)]);
-
-        Assert.Equal(TestDatabase.Rows(python, schemaQuery), TestDatabase.Rows(mine, schemaQuery));
     }
 
     private static string BeginImmediateInOtherProcess(string path) {

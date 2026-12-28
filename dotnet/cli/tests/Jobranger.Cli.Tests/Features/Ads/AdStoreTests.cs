@@ -1,7 +1,6 @@
 using System.Runtime.Versioning;
 using Jobranger.Cli.Features.Ads;
 using Jobranger.Cli.Tests.Mocks;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using static Jobranger.Cli.Tests.Mocks.AdFixtures;
 
@@ -10,11 +9,6 @@ namespace Jobranger.Cli.Tests.Features.Ads;
 [UnsupportedOSPlatform("windows")]
 public sealed class AdStoreTests : IDisposable {
     private const int maxAttempts = 3;
-    private const string insertedColumnsQuery =
-        "SELECT id, source, source_id, title, company, location, published, deadline, url, description, label, "
-        + "summary, requires_master, is_programming_job, display_title, role_type, technologies, requirements, "
-        + "assessment, apply_url, apply_status, apply_checked_at, republished, assessment_version, dedup_key "
-        + "FROM ads WHERE id = 'finn:1'";
 
     private static readonly string[] skippedLevels = ["senior", "lead"];
 
@@ -27,17 +21,6 @@ public sealed class AdStoreTests : IDisposable {
     }
 
     public void Dispose() => db.Dispose();
-
-    [Fact]
-    public void ShouldWriteSameColumns_WhenUpsertingAdReadFromPythonDatabase() {
-        using SqliteConnection python = TestDatabase.OpenRaw(TestDatabase.PythonDatabase());
-        Ad golden = new AdStore(python, clock).ById(["finn:1"]).Single();
-
-        store.Upsert(golden);
-
-        using SqliteConnection mine = TestDatabase.OpenRaw(db.Path);
-        Assert.Equal(TestDatabase.Rows(python, insertedColumnsQuery), TestDatabase.Rows(mine, insertedColumnsQuery));
-    }
 
     [Theory]
     [InlineData(null)]

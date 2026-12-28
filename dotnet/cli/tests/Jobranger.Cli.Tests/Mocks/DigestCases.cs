@@ -23,13 +23,11 @@ internal static class DigestCases {
         ["years"] = HiddenGroup.Years,
         ["masters"] = HiddenGroup.Masters,
         ["role"] = HiddenGroup.Role,
-        ["place"] = HiddenGroup.Place,
         ["other"] = HiddenGroup.Other,
     }.ToFrozenDictionary();
 
     private static readonly FrozenDictionary<string, DigestStop> stops = new Dictionary<string, DigestStop> {
         ["auth"] = DigestStop.Auth,
-        ["provider_down"] = DigestStop.ProviderDown,
     }.ToFrozenDictionary();
 
     private static readonly JsonObject file = JsonNode.Parse(

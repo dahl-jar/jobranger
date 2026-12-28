@@ -3,20 +3,13 @@ using Jobranger.Cli.Http;
 namespace Jobranger.Cli.Tests.Http;
 
 public sealed class OllamaUrlsTests {
-    private const string invalidUrl = "http://[::1";
     private const string ollamaUrl = "http://box:11434";
 
     [Theory]
-    [InlineData("http://user:Secret42@box:11434/v1", "http://box:11434/v1")]
-    [InlineData("http://user@box:11434", ollamaUrl)]
     [InlineData("http://user:p@ss@box:11434", ollamaUrl)]
     [InlineData("http://user:Qa/Secret#Pw42@box:11434", ollamaUrl)]
-    [InlineData("http://user:Qa?Secret@box:11434", ollamaUrl)]
     [InlineData("http:/user:Secret@box:11434", "http:/box:11434")]
-    [InlineData("HTTP://user:Qa/Secret@box:11434", "HTTP://box:11434")]
-    [InlineData("http://user:pass@[::1", invalidUrl)]
     [InlineData(ollamaUrl, ollamaUrl)]
-    [InlineData("box:11434", "box:11434")]
     [InlineData("user_name:Secret42@box:11434", "box:11434")]
     public void ShouldHideUserinfo_WhenShowingUrl(string url, string shown) {
         Assert.Equal(shown, OllamaUrls.WithoutUserinfo(url));

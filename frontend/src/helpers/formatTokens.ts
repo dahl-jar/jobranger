@@ -1,4 +1,4 @@
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 
 const THOUSAND = 1_000
 const MILLION = 1_000_000

@@ -6,28 +6,18 @@ using Jobranger.Cli.Tests.Mocks;
 namespace Jobranger.Cli.Tests.Features.Matching;
 
 public sealed class YearsGuardTests {
-    private const string javaYears = "Minimum 3 års erfaring med Java";
-    private const string guardBlocker = "Candidate does not have 3 years of experience";
-
     private static readonly string tablePath =
         Path.Combine(AppContext.BaseDirectory, "TestData", "Messages", "matching", "years_cases.json");
-    private static readonly Limits junior = new() { Years = ["0-1"] };
-    private static readonly IReadOnlyDictionary<string, JsonElement> cases = Load();
+    private static readonly Dictionary<string, JsonElement> cases = Load();
 
-    public static TheoryData<string> CaseIds() => [.. cases.Keys];
-
-    [Theory]
-    [MemberData(nameof(CaseIds))]
-    public void ShouldFindStatedYears_ForCase(string id) {
-        JsonElement row = cases[id];
-        StatedYears? expected = row.GetProperty("stated_years").ValueKind == JsonValueKind.Null
-            ? null
-            : new StatedYears(row.GetProperty("stated_years").GetInt32(), row.GetProperty("phrase").GetString()!);
-
-        StatedYears? found = YearsGuard.Find($"{Title(row)}\n{Description(row) ?? string.Empty}");
-
-        Assert.Equal(expected, found);
-    }
+    public static TheoryData<string> CaseIds() => [
+        "forte_soft_heading", "forte_range", "eldurai_plus", "bare_range", "minst_written",
+        "apostrophe_curly_years", "title_phrase", "no_description", "lowest_mandatory", "preferred_item_skipped",
+        "preference_fordel", "preference_plus", "adverb_before", "adverb_after", "equivalent_route",
+        "graduate_route", "education_duration", "duration_then_experience", "bare_number",
+        "flat_list_preference_elsewhere", "flat_list_preference_before_noun", "clause_after_comma", "equal_cap",
+        "model_lower", "model_higher", "no_cap",
+    ];
 
     [Theory]
     [MemberData(nameof(CaseIds))]

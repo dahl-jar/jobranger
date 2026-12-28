@@ -1,7 +1,6 @@
 using System.Runtime.Versioning;
 using System.Text;
 using Jobranger.Cli.Config;
-using Jobranger.Cli.Platform;
 using Jobranger.Cli.Secrets;
 using Jobranger.Cli.Tests.Mocks;
 using Jobranger.Cli.Text;
@@ -19,7 +18,6 @@ public sealed class InitAnswersTests : IDisposable {
 
     [Theory]
     [InlineData("", false, null)]
-    [InlineData("Bergen, ,Oslo", true, null)]
     [InlineData("Bergen, ,Oslo", false, null)]
     [InlineData("", false, ConfigKeys.Finn)]
     [InlineData("", false, ConfigKeys.LinkedIn)]
@@ -60,15 +58,8 @@ public sealed class InitAnswersTests : IDisposable {
         }
     }
 
-
-
-
-
     [Theory]
     [InlineData("A config already", false)]
-    [InlineData("Try again", true)]
-    [InlineData("Hide ads", true)]
-    [InlineData("Open to moving", true)]
     [InlineData("Turn on FINN", false)]
     public async Task ShouldOfferDefault_WhenConfirmIsAsked(string prompt, bool expected) {
         init.WriteOldConfig(InitFixtures.OldConfig);

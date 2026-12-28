@@ -2,7 +2,7 @@ import type { Day, Money, UsageDay, UsageSnapshot } from '@/contract/payload.gen
 import { formatDay, shiftDay } from '@/helpers/formatDate'
 import { formatUsd } from '@/helpers/formatUsd'
 import { formatTokens } from '@/helpers/formatTokens'
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 import { PERCENT_MAX } from '@/constants/percentMax'
 
 export const CHART_DAYS = 14

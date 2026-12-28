@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { decodeBase64Url, encodeBase64Url } from '@/helpers/base64url'
 import { answerOffer, beginHandshake, createHandshakeSecrets, FrameError, finishHandshake, HandshakeError, pairTag, type Session } from '@/services/relaySession/encryptedSession'
-import { FakeCli } from '@/__tests__/fakeCli'
-import { SESSION_VECTOR as VECTOR, vectorStart } from '@/__tests__/sessionVector'
+import { FakeCli } from '@/services/relaySession/__tests__/fakeCli'
+import { SESSION_VECTOR as VECTOR, vectorStart } from '@/services/relaySession/__tests__/sessionVector'
 
 const OFFER = { t: 'offer', cliStatic: decodeBase64Url(VECTOR.cli_static_public), cliEph: decodeBase64Url(VECTOR.cli_eph_public) } as const
 

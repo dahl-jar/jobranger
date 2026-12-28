@@ -38,12 +38,9 @@ public sealed class AshbySourceTests {
         Assert.Equal("Bergen", batch.Listings[1].Location);
     }
 
-    [Theory]
-    [InlineData("{}")]
-    [InlineData("""{"jobs": {}}""")]
-    [InlineData("[]")]
-    public async Task ShouldFailWithoutPartial_WhenBoardEnvelopeIsBroken(string body) {
-        FakeSiteHandler handler = new(_ => Body(body));
+    [Fact]
+    public async Task ShouldFailWithoutPartial_WhenBoardEnvelopeIsBroken() {
+        FakeSiteHandler handler = new(_ => Body("{}"));
 
         SourceException error = await Assert.ThrowsAsync<SourceException>(
             () => source.FetchAsync(Context(handler), CancellationToken.None));

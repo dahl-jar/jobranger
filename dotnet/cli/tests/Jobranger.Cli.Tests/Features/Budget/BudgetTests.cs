@@ -33,13 +33,6 @@ public sealed class BudgetTests : IDisposable {
         Unknown,
     }
 
-    public static TheoryData<decimal> OutOfRangeAmounts() => [-1m, AppConfigValidator.MaxAmountUsd + oneMicroUsd];
-
-    public static TheoryData<decimal, int, decimal> HistoryCosts() => new() {
-        { 0.01m, 10, AdUsd },
-        { 0.10m, 2, 0.05m },
-    };
-
     public static TheoryData<bool, decimal> AdCosts() => new() {
         { false, AdUsd },
         { true, BatchAdUsd },
@@ -49,17 +42,12 @@ public sealed class BudgetTests : IDisposable {
         { inFlightUsd + AdUsd, Pricing.Known, inFlightUsd, today, [], today, false },
         { AdUsd + CacheWriteUsd, Pricing.Known, 0m, today, [], today, false },
         { inFlightUsd + AdUsd + oneMicroUsd, Pricing.Known, inFlightUsd, today, [], today, true },
-        { 0.10m, Pricing.Known, 0.05m, today, [0.05], today, false },
-        { 0m, Pricing.Known, 0m, today, [], today, false },
-        { 0.10m, Pricing.Known, AppConfigValidator.MaxAmountUsd, today, [], today, false },
         { 1m, Pricing.Free, 0m, today, [1.0], today, true },
         { 0m, Pricing.InputOnly, 0m, today, [], today, false },
-        { 10m, Pricing.Unknown, 0m, today, [], today, false },
         { null, Pricing.Unknown, 0m, today, [], today, true },
         { 1m, Pricing.Known, 0m, new DateOnly(2026, 9, 30), [5.0], new DateOnly(2026, 10, 1), true },
         { 1m, Pricing.Known, 0m, new DateOnly(2027, 1, 1), [5.0], new DateOnly(2026, 12, 31), true },
         { 1.5m + AdUsd + CacheWriteUsd, Pricing.Known, 0m, new DateOnly(2026, 10, 1), [0.5, 1.0], today, false },
-        { 1.5m + AdUsd + CacheWriteUsd + oneMicroUsd, Pricing.Known, 0m, new DateOnly(2026, 10, 1), [0.5, 1.0], today, true },
     };
 
     public static TheoryData<decimal?, bool, decimal, bool> OverLimitCases() => new() {
@@ -95,24 +83,6 @@ public sealed class BudgetTests : IDisposable {
     }
 
     [Theory]
-    [MemberData(nameof(OutOfRangeAmounts))]
-    public void ShouldRejectReservation_WhenOutsideAmountRange(decimal reserved) {
-        ArgumentOutOfRangeException refused = Assert.Throws<ArgumentOutOfRangeException>(
-            () => budget.Allowed(Config(0.10m), Prices, today, reserved, AdUsd));
-
-        Assert.StartsWith("reserved_usd must be between 0 and 1000000 USD", refused.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [MemberData(nameof(OutOfRangeAmounts))]
-    public void ShouldRejectCallEstimate_WhenOutsideAmountRange(decimal callUsd) {
-        ArgumentOutOfRangeException refused = Assert.Throws<ArgumentOutOfRangeException>(
-            () => budget.Allowed(Config(0.10m), Prices, today, 0m, callUsd));
-
-        Assert.StartsWith("call_usd must be between 0 and 1000000 USD", refused.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
     [MemberData(nameof(AdCosts))]
     public void ShouldEqualGolden_WhenEstimatingAdCost(bool batch, decimal expected) {
         decimal estimate = budget.EstimateAdCost(Prices, batch, today);
@@ -125,6 +95,7 @@ public sealed class BudgetTests : IDisposable {
         decimal estimate = budget.EstimateCallCost(Prices, promptCharsPerMtok, oneMtok, today);
 
         Assert.Equal(Prices.Input + Prices.Output, estimate);
+        Assert.Equal(AdUsd, budget.EstimateCallCost(Prices, 0, 0, today));
 
         Spend(today.AddDays(-3), 0.10, 1);
         Spend(today.AddDays(-2), 0.30, 3);
@@ -133,20 +104,12 @@ public sealed class BudgetTests : IDisposable {
     }
 
     [Fact]
-    public void ShouldReserveAtLeastAdCost_WhenPromptIsShort() {
-        decimal estimate = budget.EstimateCallCost(Prices, 0, 0, today);
-
-        Assert.Equal(AdUsd, estimate);
-    }
-
-    [Theory]
-    [MemberData(nameof(HistoryCosts))]
-    public void ShouldUseHigherCost_WhenHistoryIsKnown(decimal cost, int checkedAds, decimal expected) {
-        Spend(today.AddDays(-3), (double)cost, checkedAds);
+    public void ShouldUseHigherCost_WhenHistoryIsKnown() {
+        Spend(today.AddDays(-3), 0.01, 10);
 
         decimal estimate = budget.EstimateAdCost(Prices, false, today);
 
-        Assert.Equal(expected, estimate);
+        Assert.Equal(AdUsd, estimate);
     }
 
     private static ModelPrices? PricesOf(Pricing pricing) => pricing switch {

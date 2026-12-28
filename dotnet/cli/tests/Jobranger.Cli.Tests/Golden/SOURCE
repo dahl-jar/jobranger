@@ -1,4 +1,4 @@
-cli-python tree a1846427781218235bc45a61cde5ca404a7fb84c
+cli-python tree 9c0eaf2fd7e59225df3c9c08229d150854dd834d
 store_rows.py cli-python tree 816665a9e9d4c8ab2324c92c5b0fdf2cb3d81389 from commit f43517d0060c4a998d8577a55452cced27a0ed5d
 exported by dotnet/cli/scripts/golden/export_goldens.py
 Golden/Budget/estimates.json
@@ -36,7 +36,6 @@ Golden/Prompts/user-java_project.txt
 Golden/Prompts/user-no-description.txt
 Golden/Prompts/user-two_years.txt
 Golden/Prompts/versions.json
-Golden/Requests/anthropic-schema.json
 Golden/Requests/anthropic.json
 Golden/Requests/ollama.json
 Golden/Requests/openai-schema.json

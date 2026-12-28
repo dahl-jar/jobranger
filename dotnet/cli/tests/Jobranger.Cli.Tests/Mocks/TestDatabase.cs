@@ -22,9 +22,6 @@ internal sealed class TestDatabase : IDisposable {
 
     public SqliteConnection Connection { get; }
 
-    public static string PythonDatabase() =>
-        System.IO.Path.Combine(AppContext.BaseDirectory, "TestData", "Db", "python-v2.db");
-
     public static SqliteConnection OpenRaw(string path) {
         SqliteConnection connection = new(new SqliteConnectionStringBuilder {
             DataSource = path,

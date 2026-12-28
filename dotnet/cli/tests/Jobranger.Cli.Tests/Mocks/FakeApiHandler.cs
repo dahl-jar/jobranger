@@ -13,17 +13,6 @@ internal sealed class FakeApiHandler(Func<HttpRequestMessage, CancellationToken,
     public static FakeApiHandler Json(int status, string body, params (string Name, string Value)[] headers) =>
         new((request, cancellationToken) => Task.FromResult(Response(status, body, headers)));
 
-    public static FakeApiHandler Text(int status, string body) =>
-        new((request, cancellationToken) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)status) {
-            Content = new StringContent(body, Encoding.UTF8),
-        }));
-
-    public static FakeApiHandler Sequence(params Func<HttpResponseMessage>[] replies) {
-        int next = 0;
-        return new((request, cancellationToken) =>
-            Task.FromResult(replies[Math.Min(Interlocked.Increment(ref next) - 1, replies.Length - 1)]()));
-    }
-
     public static FakeApiHandler Refusing() =>
         new((request, cancellationToken) => throw new HttpRequestException("connection refused"));
 

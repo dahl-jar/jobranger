@@ -3,7 +3,7 @@ import styles from '@/components/JobsView/JobsView.module.css'
 import { useAppBase } from '@/hooks/useAppBase'
 import { listPath } from '@/helpers/adPaths'
 import type { HiddenBreakdown, HiddenPart } from '@/helpers/adSelectors'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 
 const PART_SEPARATOR = ' · '

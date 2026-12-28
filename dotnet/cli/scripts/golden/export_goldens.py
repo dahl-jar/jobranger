@@ -23,7 +23,8 @@ LINK_KEYS = TESTS / "TestData/Link"
 PROVIDER_PROMPT = TESTS / "TestData/Providers/prompt.json"
 PROVIDER_REQUESTS = GOLDEN / "Requests"
 BUDGET_ESTIMATES = GOLDEN / "Budget/estimates.json"
-MATCHING_INPUTS = TESTS / "TestData/Matching"
+MATCHING_INPUTS = REPO_ROOT / "messages/fixtures/cli/matching"
+DATED_PROFILE = TESTS / "TestData/Matching/profile_dated.yaml"
 RUN_PASS_INPUTS = TESTS / "TestData/RunPass"
 RUN_PASS_GOLDEN = GOLDEN / "RunPass/rows.json"
 DIGEST_INPUTS = TESTS / "TestData/Digest"
@@ -38,9 +39,24 @@ DRIVERS: tuple[tuple[str, tuple[object, ...], str | None], ...] = (
         None,
     ),
     ("budget_estimates.py", ("--out", BUDGET_ESTIMATES), None),
-    ("matching.py", ("--inputs", MATCHING_INPUTS, "--out", GOLDEN), None),
+    (
+        "matching.py",
+        ("--inputs", MATCHING_INPUTS, "--dated-profile", DATED_PROFILE, "--out", GOLDEN),
+        None,
+    ),
     ("lax_typing.py", ("--inputs", MATCHING_INPUTS, "--out", GOLDEN), None),
-    ("run_pass.py", ("--inputs", RUN_PASS_INPUTS, "--out", RUN_PASS_GOLDEN), None),
+    (
+        "run_pass.py",
+        (
+            "--inputs",
+            RUN_PASS_INPUTS,
+            "--profile",
+            MATCHING_INPUTS / "profile_user.yaml",
+            "--out",
+            RUN_PASS_GOLDEN,
+        ),
+        None,
+    ),
     ("digest.py", ("--inputs", DIGEST_INPUTS, "--out", DIGEST_GOLDEN), None),
 )
 

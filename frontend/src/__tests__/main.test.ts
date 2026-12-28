@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { stubLocation } from '@/__tests__/stubBrowserApis'
+import { stubLocation } from '@/helpers/__tests__/stubBrowserApis'
 
 const PRELOAD_ERROR = 'vite:preloadError'
 const FOREIGN_PATH = '//evil.example/x'

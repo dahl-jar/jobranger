@@ -2,7 +2,7 @@ import { SettingsFieldset } from '@/components/SettingsFieldset/SettingsFieldset
 import styles from '@/components/SettingsFormStyles/settingsForm.module.css'
 import { limitPercent } from '@/helpers/summarizeUsage'
 import { formatUsd } from '@/helpers/formatUsd'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 
 const MONTHLY_LIMIT_OPTIONS_USD: readonly (number | null)[] = [null, 1, 3, 5, 10]

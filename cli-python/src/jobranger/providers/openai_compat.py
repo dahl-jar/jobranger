@@ -8,20 +8,16 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 import openai
 from openai.lib._parsing._completions import type_to_response_format_param
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from jobranger.providers.base import (
     EFFORT,
-    KEY_WORKS,
     MAX_OUTPUT_TOKENS,
-    PROVIDER_LABELS,
     REQUEST_TIMEOUT_SECONDS,
     RETRY_AFTER_HEADER,
     SDK_MAX_RETRIES,
     BatchClient,
     ClassifyPrompt,
-    KeyCheck,
-    ModelReply,
     ProviderError,
     ProviderErrorKind,
     ProviderName,
@@ -31,13 +27,12 @@ from jobranger.providers.base import (
     finish_result,
     provider_error,
     read_reply,
-    rejected_key,
     require_key,
     status_message,
     unreadable_reply,
 )
 from jobranger.providers.prices import cost_usd
-from jobranger.providers.urls import OLLAMA_API_PATH, ollama_root, without_userinfo
+from jobranger.providers.urls import OLLAMA_API_PATH, ollama_root
 
 if TYPE_CHECKING:
     from jobranger.providers.prices import ModelSpec
@@ -47,10 +42,7 @@ BASE_URLS: dict[ProviderName, str] = {
     "openrouter": "https://openrouter.ai/api/v1",
 }
 OFFICIAL_URLS = frozenset(f"{url}/" for url in BASE_URLS.values())
-OLLAMA_TAGS_PATH = "/api/tags"
 OLLAMA_API_KEY = "ollama"
-OLLAMA_DEFAULT_TAG = ":latest"
-OPENROUTER_KEY_PATH = "/key"
 CACHE_KEY_PREFIX = "jobranger-"
 CACHE_KEY_HEX_LENGTH = 16
 OPENROUTER_BODY: dict[str, object] = {
@@ -70,20 +62,6 @@ STATUS_KINDS: dict[int, ProviderErrorKind] = {
     HTTPStatus.TOO_MANY_REQUESTS: ProviderErrorKind.rate_limit,
 }
 
-OLLAMA_STATUS_MESSAGES = {
-    ProviderErrorKind.auth: (
-        "Ollama at {root} refused the request (HTTP {status}). "
-        "Check its access settings"
-    ),
-    ProviderErrorKind.rate_limit: (
-        "Ollama at {root} is limiting requests (HTTP {status}). Try again later"
-    ),
-    ProviderErrorKind.server: (
-        "Ollama at {root} failed (HTTP {status}). Check the Ollama logs"
-    ),
-}
-OLLAMA_OTHER_STATUS = "Ollama at {root} answered HTTP {status}. Check ollama_url"
-OLLAMA_NOT_RUNNING = "No Ollama answered at {root}. Start it with: ollama serve"
 
 type KeyCheckKind = Literal["model", "openrouter_key", "ollama_tags"]
 
@@ -130,18 +108,6 @@ KIND_RULES: dict[ProviderName, KindRules] = {
 }
 
 
-class OllamaTag(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    name: str
-
-
-class OllamaTags(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    models: list[OllamaTag]
-
-
 class ChoiceMessage(BaseModel):
     content: str | None = None
     refusal: str | None = None
@@ -166,10 +132,6 @@ class TokenUsage(BaseModel):
 class CompletionReply(BaseModel):
     choices: Annotated[list[CompletionChoice], Field(min_length=1)]
     usage: TokenUsage | None = None
-
-
-class OpenRouterKey(BaseModel):
-    data: dict[str, object]
 
 
 def new_client(key: str, base_url: str) -> openai.OpenAI:
@@ -261,58 +223,12 @@ class OpenAICompatProvider:
         reply = read_reply(CompletionReply, completion, self._kind)
         return self._result(reply, schema)
 
-    def check_key(self) -> KeyCheck:
-        if self._rules.key_check == "ollama_tags":
-            return self._check_ollama()
-        shape: type[BaseModel] = ModelReply
-        try:
-            if self._rules.key_check == "openrouter_key":
-                shape = OpenRouterKey
-                reply = self._client.get(OPENROUTER_KEY_PATH, cast_to=object)
-            else:
-                reply = self._client.models.retrieve(self._model)
-        except json.JSONDecodeError:
-            raise unreadable_reply(self._kind) from None
-        except openai.APIError as error:
-            converted = as_provider_error(error, self._client)
-            rejected = rejected_key(
-                converted.kind,
-                PROVIDER_LABELS[self._kind],
-                self._model,
-                _visible_body(error, self._client),
-                self._client.api_key,
-            )
-            if rejected is None:
-                raise converted from None
-            return rejected
-        read_reply(shape, reply, self._kind)
-        return KeyCheck(ok=True, message=KEY_WORKS)
-
     def batch_client(self) -> BatchClient | None:
         return None
 
     def _sends_effort(self) -> bool:
         return (
             self._rules.effort and self._spec is not None and self._spec.supports_effort
-        )
-
-    def _check_ollama(self) -> KeyCheck:
-        root = self._base_url.removesuffix(OLLAMA_API_PATH)
-        shown = without_userinfo(root)
-        not_running = KeyCheck(ok=False, message=OLLAMA_NOT_RUNNING.format(root=shown))
-        try:
-            raw = self._client.get(f"{root}{OLLAMA_TAGS_PATH}", cast_to=object)
-            names = {tag.name for tag in OllamaTags.model_validate(raw).models}
-        except openai.APIStatusError as error:
-            return KeyCheck(ok=False, message=_ollama_status(shown, error.status_code))
-        except (openai.APIConnectionError, ValidationError, json.JSONDecodeError):
-            return not_running
-        if self._model in names or f"{self._model}{OLLAMA_DEFAULT_TAG}" in names:
-            return KeyCheck(ok=True, message=f"Ollama has {self._model}")
-        return KeyCheck(
-            ok=False,
-            message=f"Ollama has no model named {self._model}. "
-            f"Pull it with: ollama pull {self._model}",
         )
 
     def _result[SchemaT](
@@ -373,11 +289,6 @@ def usage_from_openai(
 
 def _visible_body(error: openai.APIError, client: openai.OpenAI) -> object:
     return error.body if str(client.base_url) in OFFICIAL_URLS else None
-
-
-def _ollama_status(root: str, status: int) -> str:
-    template = OLLAMA_STATUS_MESSAGES.get(status_kind(status), OLLAMA_OTHER_STATUS)
-    return template.format(root=root, status=status)
 
 
 def _cache_key(prompt: ClassifyPrompt) -> str:

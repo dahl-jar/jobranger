@@ -66,10 +66,6 @@ INSERT_AD_SQL = (
     f"VALUES ({', '.join('?' * len(INSERT_COLUMNS.split(',')))}) "
     "ON CONFLICT (source, source_id) DO NOTHING"
 )
-APPLICATION_COLUMNS = (
-    "id, ad_id, company, role, place, deadline, status, note, applied_at, "
-    "cv_name, removed_at"
-)
 
 
 @dataclass(frozen=True)
@@ -96,28 +92,6 @@ class NewApplication:
 class ApplicationChange:
     status: ApplicationStatus | None = None
     note: str | None = None
-
-
-@dataclass(frozen=True)
-class ApplicationEvent:
-    at: str
-    text: str
-
-
-@dataclass(frozen=True)
-class Application:
-    id: int
-    ad_id: str | None
-    company: str
-    role: str
-    place: str
-    deadline: str | None
-    status: ApplicationStatus
-    note: str
-    applied_at: str
-    cv_name: str | None
-    removed_at: str | None
-    events: tuple[ApplicationEvent, ...]
 
 
 @dataclass(frozen=True)
@@ -478,12 +452,6 @@ class Store:
             for ad_id, closed_at, reason in rows
         ]
 
-    def closed_since(self, since: str) -> int:
-        row = self._conn.execute(
-            "SELECT COUNT(*) FROM ads WHERE closed_at >= ?", (since,)
-        ).fetchone()
-        return int(row[0])
-
     def mark_ad(
         self, ad_id: str, action: Action, at: str, cv_name: str | None = None
     ) -> None:
@@ -499,10 +467,6 @@ class Store:
             )
             if action == "applied":
                 self._apply_for(ad_id, at, cv_name)
-
-    def unmark_ad(self, ad_id: str, action: Action, at: str) -> None:
-        with self._conn:
-            self._delete_action(ad_id, action, at)
 
     def ad_actions(self) -> dict[str, frozenset[Action]]:
         found: dict[str, set[Action]] = {}
@@ -540,30 +504,9 @@ class Store:
                 "UPDATE applications SET removed_at = ? WHERE id = ?", (at, app_id)
             )
 
-    def restore_application(self, app_id: int) -> None:
-        with self._conn:
-            self._conn.execute(
-                "UPDATE applications SET removed_at = NULL WHERE id = ?", (app_id,)
-            )
-
     def add_application_event(self, app_id: int, at: str, text: str) -> None:
         with self._conn:
             self._add_event(app_id, at, text)
-
-    def applications(self, include_removed: bool = False) -> list[Application]:
-        where = "" if include_removed else " WHERE removed_at IS NULL"
-        rows = self._conn.execute(
-            f"SELECT {APPLICATION_COLUMNS} FROM applications{where} "
-            "ORDER BY applied_at DESC, id DESC"
-        ).fetchall()
-        events: dict[int, list[ApplicationEvent]] = {}
-        for app_id, at, text in self._conn.execute(
-            "SELECT application_id, at, text FROM application_events ORDER BY at, id"
-        ).fetchall():
-            events.setdefault(int(app_id), []).append(
-                ApplicationEvent(str(at), str(text))
-            )
-        return [_row_to_application(row, events.get(int(row[0]), [])) for row in rows]
 
     def start_run(self, started_at: str) -> int:
         with self._conn:
@@ -595,10 +538,6 @@ class Store:
                     run_id,
                 ),
             )
-
-    def last_run(self) -> RunRow | None:
-        rows = self.runs(limit=1)
-        return rows[0] if rows else None
 
     def runs(self, limit: int) -> list[RunRow]:
         rows = self._conn.execute(
@@ -833,25 +772,6 @@ def _row_to_ad(row: tuple[object, ...]) -> Ad:
 def _shown_anyway(actions: Mapping[str, frozenset[Action]]) -> frozenset[str]:
     return frozenset(
         ad_id for ad_id, marks in actions.items() if "show_anyway" in marks
-    )
-
-
-def _row_to_application(
-    row: tuple[object, ...], events: list[ApplicationEvent]
-) -> Application:
-    return Application(
-        id=int(cast("int", row[0])),
-        ad_id=_optional_str(row[1]),
-        company=str(row[2]),
-        role=str(row[3]),
-        place=str(row[4]),
-        deadline=_optional_str(row[5]),
-        status=cast("ApplicationStatus", row[6]),
-        note=str(row[7]),
-        applied_at=str(row[8]),
-        cv_name=_optional_str(row[9]),
-        removed_at=_optional_str(row[10]),
-        events=tuple(events),
     )
 
 

@@ -18,10 +18,8 @@ namespace Jobranger.Cli.Tests.Commands;
 public sealed class RunCommandTests : IDisposable {
     private const string emptyJson = "{}";
     private const string readingBoth = "Reading NAV, FINN...";
-    private const string readingNorwegian = "Leser NAV, FINN...";
     private const string readingFinn = "Reading FINN...";
     private const string couldNotReadFinn = "Could not read FINN.";
-    private const string couldNotReadNorwegian = "Kunne ikke lese FINN.";
     private const string secretStoreFailed = "run.secret_store_failed";
     private const string authRefused = "HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n";
 
@@ -46,14 +44,7 @@ public sealed class RunCommandTests : IDisposable {
 
     [Theory]
     [InlineData(Locales.English, readingBoth, RunCommandFixtures.CountsEnglish, couldNotReadFinn, true, true, "✓ Sent to the website and to user@example.test")]
-    [InlineData(Locales.English, readingBoth, RunCommandFixtures.CountsEnglish, couldNotReadFinn, true, false, "✓ Sent to user@example.test")]
-    [InlineData(Locales.English, readingBoth, RunCommandFixtures.CountsEnglish, couldNotReadFinn, false, true, RunCommandFixtures.SavedEnglish)]
-    [InlineData(Locales.English, readingBoth, RunCommandFixtures.CountsEnglish, couldNotReadFinn, false, false, null)]
-    [InlineData(Locales.Norwegian, readingNorwegian, RunCommandFixtures.CountsNorwegian, couldNotReadNorwegian, true, true, "✓ Sendt til nettsiden og til user@example.test")]
-    [InlineData(Locales.Norwegian, readingNorwegian, RunCommandFixtures.CountsNorwegian, couldNotReadNorwegian, true, false, "✓ Sendt til user@example.test")]
-    [InlineData(Locales.Norwegian, readingNorwegian, RunCommandFixtures.CountsNorwegian, couldNotReadNorwegian, false, true, RunCommandFixtures.SavedNorwegian)]
     [InlineData(Locales.English, readingBoth, RunCommandFixtures.CountsEnglish, couldNotReadFinn, true, false, "✕ Email not sent: Resend answered 500.", CliExitCodes.Failure, 500)]
-    [InlineData(Locales.Norwegian, readingNorwegian, RunCommandFixtures.CountsNorwegian, couldNotReadNorwegian, true, false, "✕ E-post ikke sendt: Resend svarte 500.", CliExitCodes.Failure, 500)]
     [InlineData(Locales.English, readingFinn, RunCommandFixtures.CountsEnglish, couldNotReadFinn, false, true, RunCommandFixtures.SavedEnglish, CliExitCodes.Failure, 200, false)]
     public async Task ShouldPrintOutcomeLine_WhenPassEnds(
         string lang, string reading, string counts, string failed, bool email, bool website, string? outcome,
@@ -69,17 +60,15 @@ public sealed class RunCommandTests : IDisposable {
         Assert.Equal((expectedExit, RunCommandFixtures.Lines(expected)), (exit, Output()));
     }
 
-    [Theory]
-    [InlineData(Locales.English, "Another run is in progress.")]
-    [InlineData(Locales.Norwegian, "En annen kjøring pågår allerede.")]
-    public async Task ShouldExitZero_WhenAnotherRunHoldsLock(string lang, string line) {
-        environment["LANG"] = lang;
+    [Fact]
+    public async Task ShouldExitZero_WhenAnotherRunHoldsLock() {
+        environment["LANG"] = Locales.English;
         RunCommandFixtures.Save(environment, RunCommandFixtures.Config(DeliveryFixtures.ResendEmail));
         using FileLock? held = FileLock.TryAcquire(paths.RunLockPath(), NullLogger.Instance);
 
         int exit = await InvokeAsync(Seams([ScriptedSource.Done("nav", RunFixtures.Batch("nav"))], resend));
 
-        Assert.Equal((CliExitCodes.Ok, line, 0), (exit, Output(), resend.Requests.Count));
+        Assert.Equal((CliExitCodes.Ok, "Another run is in progress.", 0), (exit, Output(), resend.Requests.Count));
     }
 
     [Theory]

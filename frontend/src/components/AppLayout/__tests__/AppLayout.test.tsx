@@ -2,8 +2,8 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { savePendingDeepLink, takePendingDeepLink } from '@/helpers/adDeepLink'
 import { deepLinkPath, detailPath } from '@/helpers/adPaths'
-import { SNAPSHOTS } from '@/__tests__/appPayloadMocks'
-import { renderApp } from '@/__tests__/appHarness'
+import { SNAPSHOTS } from '@/hooks/__tests__/appPayloadMocks'
+import { renderApp } from '@/components/App/__tests__/pairedApp'
 
 const UNMARKED_ID = SNAPSHOTS.ads.active.find((ad) => ad.mark === null)?.id ?? ''
 const LINK_PATH = deepLinkPath({ adId: UNMARKED_ID, action: 'applied' })

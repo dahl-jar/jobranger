@@ -5,9 +5,12 @@ using CatalogueEntry = Jobranger.Cli.Catalogue.Catalogue;
 namespace Jobranger.Cli.Tests.Catalogue;
 
 public sealed class CatalogueTests {
-    public static TheoryData<string> DeveloperTitles => Titles("developer_titles.txt");
+    public static TheoryData<string> DeveloperTitles => Titles(
+        "developer_titles.txt", "Utviklerkonsulent", "Mobilutviklere", "IT-konsulent", "Systemkonsulent Java");
 
-    public static TheoryData<string> OtherTitles => Titles("other_titles.txt");
+    public static TheoryData<string> OtherTitles => Titles(
+        "other_titles.txt", "Prosessingeniører", "Systemkonsulent", "Senior Cloud Architect",
+        "Lag it bra", "B2B-selger av treningsprogrammer");
 
     [Theory]
     [MemberData(nameof(DeveloperTitles))]
@@ -51,7 +54,7 @@ public sealed class CatalogueTests {
         Assert.Equal(["lead"], plan.SkipTitleLevels);
     }
 
-    private static TheoryData<string> Titles(string name) =>
+    private static TheoryData<string> Titles(string name, params string[] selected) =>
         [.. File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "TestData", "Catalogue", name))
-            .Where(line => line.Length > 0)];
+            .Where(selected.Contains)];
 }

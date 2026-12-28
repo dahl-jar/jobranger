@@ -10,7 +10,6 @@ namespace Jobranger.Cli.Tests.Mocks;
 
 internal sealed class FakeBrowserPeer : IDisposable {
     private const string label = "jobranger v1";
-    private const byte cliToBrowser = 0x01;
     private const byte browserToCli = 0x02;
     private const int keyBytes = 32;
     private const int randomBytes = 16;
@@ -57,8 +56,6 @@ internal sealed class FakeBrowserPeer : IDisposable {
     public string Sid => Base64Url.EncodeToString(sid);
 
     public byte[] StaticPublic => staticKey.PublicKey.Export(KeyBlobFormat.RawPublicKey);
-
-    public IReadOnlyList<string> Words => SasWords.From(Secrets.Sas, SasWords.List);
 
     private SessionSecrets Secrets => secrets ??= cliEph.Length == 0
         ? throw new InvalidOperationException("no offer read yet")
@@ -115,14 +112,6 @@ internal sealed class FakeBrowserPeer : IDisposable {
             output.AsSpan(input.Length),
             Aad(browserToCli, sentSeq));
         return (sentSeq, Base64Url.EncodeToString(output));
-    }
-
-    public string Open(long seq, string ciphertext) {
-        byte[] input = Base64Url.DecodeFromChars(ciphertext);
-        byte[] output = new byte[input.Length - tagBytes];
-        using AesGcm cipher = new(Secrets.KeyC2b, tagBytes);
-        cipher.Decrypt(Nonce(seq), input.AsSpan(0, output.Length), input.AsSpan(output.Length), output, Aad(cliToBrowser, seq));
-        return Encoding.UTF8.GetString(output);
     }
 
     public void Dispose() {

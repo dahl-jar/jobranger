@@ -34,18 +34,6 @@ public sealed class ResendSenderTests {
     }
 
     [Theory]
-    [InlineData("re_a b")]
-    [InlineData("re_a~b")]
-    public async Task ShouldSendKey_WhenItHasOnlyPrintableAscii(string key) {
-        FakeApiHandler handler = FakeApiHandler.Json(200, DeliveryFixtures.EmptyJson);
-
-        SendFailure? failure = await SendWithAsync(Sender(() => handler, key), TestContext.Current.CancellationToken);
-
-        Assert.Null(failure);
-        Assert.Equal("Bearer " + key, handler.Last.Header("Authorization"));
-    }
-
-    [Theory]
     [InlineData("re_é")]
     [InlineData("re_\n")]
     public async Task ShouldRefuseKey_WhenKeyHasHiddenCharacters(string key) {

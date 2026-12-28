@@ -6,7 +6,6 @@ namespace Jobranger.Cli.Tests.Features.Sessions;
 public sealed class HelloStepsTests {
     private const string key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     private const string shortKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-    private const string looseKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB";
     private const string nonce = "AAAAAAAAAAAAAAAAAAAAAA";
     private const int helloMaxBytes = 4096;
     private const int agentMaxBytes = 256;
@@ -19,7 +18,6 @@ public sealed class HelloStepsTests {
         FakeBrowserPeer.Encode("{\"t\":\"reveal\",\"browser_eph\":\"" + key + "\",\"nonce_b\":\"" + nonce + "\",\"agent\":null}"),
         FakeBrowserPeer.Encode("{\"t\":\"abort\",\"t\":\"abort\"}"),
         FakeBrowserPeer.Encode("{\"t\":\"confirm\",\"mac\":\"" + shortKey + "\"}"),
-        FakeBrowserPeer.Encode("{\"t\":\"confirm\",\"mac\":\"" + looseKey + "\"}"),
         FakeBrowserPeer.Encode("{\"t\":\"reveal\",\"browser_eph\":\"" + key + "\",\"nonce_b\":\"" + nonce + "\",\"agent\":\"\\ud800\"}"),
         FakeBrowserPeer.Encode("{\"t\":\"abort\"}{}"),
         FakeBrowserPeer.Encode("{\"commit\":\"x\"}"),

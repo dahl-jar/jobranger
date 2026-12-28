@@ -26,7 +26,6 @@ public sealed class AdStoreLifecycleTests : IDisposable {
         { "2026-10-02T00:00:00+00:00", true, true, [false], [false], ["nav:1"] },
         { "2026-09-20T00:00:00+00:00", true, true, [false], [false], [Primary.Id, "nav:1"] },
         { "2026-10-02T00:00:00+00:00", true, true, [false], [true], [Primary.Id, "nav:1"] },
-        { null, false, false, [false], [false], ["nav:1"] },
         { "2026-09-20T00:00:00+00:00", true, true, [true, false], [false, false], ["nav:1"] },
         { null, false, false, [false, true], [false, false], [Primary.Id, "nav:1"] },
     };

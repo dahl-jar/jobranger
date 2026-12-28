@@ -36,7 +36,6 @@ public sealed class UsageStoreTests : IDisposable {
     }
 
     [Theory]
-    [InlineData(double.PositiveInfinity)]
     [InlineData(double.NaN)]
     [InlineData(-0.01)]
     public void ShouldRejectCost_WhenNotFiniteOrNegative(double cost) {

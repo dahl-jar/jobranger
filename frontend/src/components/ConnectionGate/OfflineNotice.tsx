@@ -1,6 +1,6 @@
 import type { ConnectionState } from '@/services/relayConnection/connectionStore'
 import { formatClock } from '@/helpers/formatDate'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 import styles from '@/components/ConnectionGate/ConnectionGate.module.css'
 

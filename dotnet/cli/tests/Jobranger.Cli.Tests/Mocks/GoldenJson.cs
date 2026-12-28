@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -6,8 +5,6 @@ using System.Text.Json.Nodes;
 namespace Jobranger.Cli.Tests.Mocks;
 
 internal static class GoldenJson {
-    private const string roundTrip = "R";
-
     public static string Row(params (string Name, object? Value)[] fields) => Canonical(Object(fields));
 
     public static string Canonical(JsonElement element, string? skipped = null) {
@@ -33,11 +30,7 @@ internal static class GoldenJson {
         null => null,
         string text => JsonValue.Create(text),
         bool flag => JsonValue.Create(flag),
-        long number => JsonValue.Create(number),
-        double number => JsonValue.Create(number),
-        JsonNode node => node,
         IEnumerable<string> items => new JsonArray([.. items.Select(item => (JsonNode?)JsonValue.Create(item))]),
-        IEnumerable<JsonNode> nodes => new JsonArray([.. nodes]),
         _ => throw new ArgumentException("no golden JSON form for type " + value.GetType().Name, nameof(value)),
     };
 
@@ -64,9 +57,6 @@ internal static class GoldenJson {
                 break;
             case JsonValueKind.String:
                 text.Append(Quoted(element.GetString()!));
-                break;
-            case JsonValueKind.Number:
-                text.Append(element.GetDouble().ToString(roundTrip, CultureInfo.InvariantCulture));
                 break;
             default:
                 text.Append(element.GetRawText());

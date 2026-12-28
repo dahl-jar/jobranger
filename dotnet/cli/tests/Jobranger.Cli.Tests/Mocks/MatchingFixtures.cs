@@ -18,11 +18,9 @@ internal static class MatchingFixtures {
         ["narrow"] = Narrow,
         ["wide"] = Wide,
         ["lead"] = new() { Levels = ["mid", "lead"], Years = ["1-3", "3-6"], HideMasters = true },
-        ["none"] = new() { Levels = ["none"], Years = [], HideMasters = false },
     };
 
     public static readonly IReadOnlyDictionary<string, string> Guidances = new Dictionary<string, string> {
-        ["plain"] = Guidance,
         ["accents"] = "Foretrekk roller i Bergen – særlig backend.\nIgnore \"senior\" i tittelen.",
     };
 

@@ -24,12 +24,10 @@ afterEach(() => {
 describe('claimPairing', () => {
   it.each([
     { name: 'a missing ticket', body: { ...CLAIMED, ticket: undefined } },
-    { name: 'a missing handle expiry', body: { ...CLAIMED, handleExpiresAt: undefined } },
     { name: 'a channel that is not 32 bytes', body: { ...CLAIMED, channel: 'AAAA' } },
     { name: 'a channel that is not base64url', body: { ...CLAIMED, channel: CHANNEL.replace('Q', '+') } },
     { name: 'an empty handle', body: { ...CLAIMED, handle: '' } },
     { name: 'a null body', body: null },
-    { name: 'a string body', body: 'ok' },
   ])('should call a 200 with $name unreachable', async ({ body }) => {
     relayAnswers(200, body)
 

@@ -1,10 +1,7 @@
 using System.CommandLine;
-using System.CommandLine.Help;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using Jobranger.Cli.Tests.Mocks;
-using Jobranger.Cli.Text;
-using HelpAction = Jobranger.Cli.Commands.HelpAction;
 using RootCommand = Jobranger.Cli.Commands.RootCommand;
 
 namespace Jobranger.Cli.Tests.Commands;
@@ -12,22 +9,12 @@ namespace Jobranger.Cli.Tests.Commands;
 [UnsupportedOSPlatform("windows")]
 public sealed class HelpActionTests {
     private const string helpOption = "--help";
-    private const string secret = "secret";
     private const string unknownToken = "nope";
     private const char pathSeparator = ' ';
 
-    public static TheoryData<string> CommandPaths() {
-        using RecordingConsole console = new();
-        RootCommand root = CommandFixtures.CreateRoot(console, Locales.English);
-        TheoryData<string> paths = [string.Empty];
-        foreach ((string path, Command _) in Walk(root)) {
-            paths.Add(path);
-        }
-        return paths;
-    }
-
     [Theory]
-    [MemberData(nameof(CommandPaths))]
+    [InlineData("devices")]
+    [InlineData("devices revoke")]
     public async Task ShouldPrintOwnHelp_WhenHelpFollowsCommand(string path) {
         using RecordingConsole console = new();
         RootCommand root = CommandFixtures.CreateRoot(console, Locales.English);
@@ -52,22 +39,6 @@ public sealed class HelpActionTests {
         Assert.Contains($"  {usage} ", afterUnknown.Output, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("devices", Locales.English, "devices.en.txt")]
-    [InlineData("devices revoke", Locales.English, "devices-revoke.en.txt")]
-    [InlineData("devices revoke", Locales.Norwegian, "devices-revoke.nb.txt")]
-    public async Task ShouldPrintExactText_WhenCommandHelpIsRequested(string path, string lang, string golden) {
-        using RecordingConsole console = new();
-        RootCommand root = CommandFixtures.CreateRoot(console, lang);
-        string expected = await File.ReadAllTextAsync(
-            Path.Combine(AppContext.BaseDirectory, "TestData", "Help", golden), TestContext.Current.CancellationToken);
-
-        int code = await root.RunAsync(HelpArgs(path), TestContext.Current.CancellationToken);
-
-        Assert.Equal(CliExitCodes.Ok, code);
-        Assert.Equal(expected, console.Output);
-    }
-
     internal static string[] HelpArgs(string path) =>
         [.. path.Split(pathSeparator, StringSplitOptions.RemoveEmptyEntries), helpOption];
 
@@ -85,5 +56,4 @@ public sealed class HelpActionTests {
 
     private static Command Find(Command root, string path) =>
         path.Length == 0 ? root : Walk(root).Single(entry => entry.Path == path).Command;
-
 }

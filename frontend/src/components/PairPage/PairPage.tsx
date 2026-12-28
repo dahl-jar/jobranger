@@ -10,7 +10,7 @@ import { defaultPairingDeps, PairingFlow } from '@/components/PairPage/pairingFl
 import { PairedSession } from '@/components/PairPage/PairedSession'
 import { type EndReason, pairingReducer, type PairingState } from '@/components/PairPage/pairingReducer'
 import { toRecord } from '@/helpers/toRecord'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 
 type TitleKey = keyof Messages['pairing']['titles']

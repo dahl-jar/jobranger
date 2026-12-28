@@ -9,10 +9,6 @@ internal sealed class ScriptedSource(string name, Func<CancellationToken, Task<S
 
     public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    public CancellationToken Token { get; private set; }
-
     public static ScriptedSource Stalled(string name, SourceBatch partial) => new(name, async cancellationToken => {
         await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         await Task.Delay(stopDelay, CancellationToken.None).ConfigureAwait(false);
@@ -22,12 +18,7 @@ internal sealed class ScriptedSource(string name, Func<CancellationToken, Task<S
     public static ScriptedSource Done(string name, SourceBatch batch) => new(name, _ => Task.FromResult(batch));
 
     public async Task<SourceBatch> FetchAsync(FetchContext context, CancellationToken cancellationToken) {
-        Token = cancellationToken;
         Started.TrySetResult();
-        try {
-            return await fetch(cancellationToken).ConfigureAwait(false);
-        } finally {
-            Finished.TrySetResult();
-        }
+        return await fetch(cancellationToken).ConfigureAwait(false);
     }
 }

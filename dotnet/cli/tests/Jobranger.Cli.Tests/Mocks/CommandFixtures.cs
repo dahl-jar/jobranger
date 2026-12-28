@@ -5,9 +5,6 @@ using System.Text.Json.Nodes;
 using Jobranger.Cli.Commands;
 using Jobranger.Cli.Files;
 using Jobranger.Cli.Logging;
-using Jobranger.Cli.Storage;
-using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging.Abstractions;
 using Spectre.Console;
 
 namespace Jobranger.Cli.Tests.Mocks;
@@ -19,7 +16,6 @@ internal static class CommandFixtures {
 
     private const string logFileName = "2026-10-09.jsonl";
     private const string failureField = "failure";
-    private const string schemaTooNew = "99";
 
     public static Hashtable Environment(TempDir temp, string language) => new() {
         ["HOME"] = temp.Path,
@@ -49,9 +45,6 @@ internal static class CommandFixtures {
                 .Where(entry => entry[failureField] is not null)
                 .Select(FailureText));
 
-    [UnsupportedOSPlatform("windows")]
-    public static void MarkSchemaTooNew(string dbPath) => SetSchema(dbPath, schemaTooNew);
-
     public static string WithPath(string line, string path) => string.Format(line, path);
 
     public static IAnsiConsole ConsoleOn(IAnsiConsoleOutput output, AnsiSupport ansi = AnsiSupport.No) =>
@@ -67,12 +60,6 @@ internal static class CommandFixtures {
         ConsoleOn(new AnsiConsoleOutput(new BrokenWriter((Exception)Activator.CreateInstance(failure)!)), ansi);
 
     private static string FailureText(JsonObject entry) => $"{entry[LogFields.Event]} {entry[failureField]}";
-
-    [UnsupportedOSPlatform("windows")]
-    private static void SetSchema(string dbPath, string version) {
-        using SqliteConnection database = Database.Open(dbPath, NullLogger.Instance);
-        new StateStore(database).Set(StateStore.SchemaVersionKey, version);
-    }
 
     private sealed class BrokenWriter(Exception failure) : TextWriter {
         public override Encoding Encoding => Encoding.UTF8;

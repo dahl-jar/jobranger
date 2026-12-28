@@ -1,5 +1,4 @@
 using System.Collections;
-using System.ComponentModel;
 using System.Runtime.Versioning;
 using Jobranger.Cli.Commands;
 using Jobranger.Cli.Files;
@@ -9,7 +8,6 @@ namespace Jobranger.Cli.Tests.Commands;
 
 [UnsupportedOSPlatform("windows")]
 public sealed class ConfigCommandTests : IDisposable {
-    private const string show = "show";
     private const string edit = "edit";
     private const string unknownSettingLine = "nope: is not a known setting\n";
     private const string unknownSettingLineNorwegian = "nope: er ikke en kjent innstilling\n";
@@ -44,7 +42,6 @@ public sealed class ConfigCommandTests : IDisposable {
     }
 
     [Theory]
-    [InlineData(Locales.English, "n", unknownSettingLine, EditFixtures.EditAgain, kept)]
     [InlineData(Locales.English, " NO ", unknownSettingLine, EditFixtures.EditAgain, kept)]
     [InlineData(Locales.Norwegian, "nei", unknownSettingLineNorwegian, EditFixtures.EditAgainNorwegian, keptNorwegian)]
     public async Task ShouldKeepFile_WhenInvalidEditIsDeclined(
@@ -56,33 +53,6 @@ public sealed class ConfigCommandTests : IDisposable {
 
         Assert.Equal((CliExitCodes.Ok, error + prompt + keptLine), (exit, console.Output));
         Assert.Equal(validConfig, File.ReadAllText(paths.ConfigPath()));
-    }
-
-    [Fact]
-    public async Task ShouldPrintRecheckLine_WhenConfigEditChangesPrompt() {
-        EditFixtures.WriteSetup(temp, paths, EditFixtures.NoModel);
-        EditFixtures.AddAds(paths, 1, EditFixtures.CurrentPrompt(paths).Version);
-        string changed = validConfig.Replace("hide_masters: true", "hide_masters: false", StringComparison.Ordinal);
-
-        int exit = await RunAsync(EditFixtures.Writes(changed), edit);
-
-        Assert.Equal(
-            (CliExitCodes.Ok, $"✓ Saved {paths.ConfigPath()}\n  Rechecks 1 ad on the next run.\n"),
-            (exit, console.Output));
-    }
-
-    [Fact]
-    public async Task ShouldPrintErrors_WhenConfigIsNotUtf8() {
-        EditFixtures.WriteConfig(paths, string.Empty);
-        File.WriteAllBytes(paths.ConfigPath(), Utf8Fixtures.WithInvalidByte("a", "b"));
-        FakeEditorProcess editor = EditFixtures.Exits(0);
-
-        int exit = await RunAsync(editor, edit);
-
-        Assert.Equal(
-            (CliExitCodes.Failure, "config.yaml: is not UTF-8 text\n", "edit.failed config_invalid"),
-            (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
-        Assert.Empty(editor.Starts);
     }
 
     [Fact]

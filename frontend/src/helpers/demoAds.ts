@@ -1,4 +1,4 @@
-import { en, type Messages } from '@/i18n/en'
+import { en, type Messages } from '@/displayText/en'
 import type { Check } from '@/contract/payload.gen'
 import type { Fit } from '@/contract/payload.gen'
 

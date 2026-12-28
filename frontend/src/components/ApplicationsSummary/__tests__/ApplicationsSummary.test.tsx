@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ApplicationsSummary } from '@/components/ApplicationsSummary/ApplicationsSummary'
-import { foundApplication, removedApplication } from '@/__tests__/testData'
-import { pinTimeZone, TODAY } from '@/__tests__/testClock'
+import { foundApplication, removedApplication } from '@/components/ApplicationsScreen/__tests__/sampleApplications'
+import { pinTimeZone, TODAY } from '@/helpers/__tests__/testClock'
 import type { ApplicationStatus } from '@/contract/payload.gen'
 
 const withStatus = (status: ApplicationStatus, id: number) => ({ ...foundApplication, id, status })

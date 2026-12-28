@@ -7,7 +7,7 @@ import { detailPath } from '@/helpers/adPaths'
 import { selectActive, selectClosed } from '@/helpers/adSelectors'
 import type { AdsSnapshot, SourceId } from '@/contract/payload.gen'
 import { formatDay, formatDue } from '@/helpers/formatDate'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 import { SOURCE_NAMES } from '@/constants/sourceNames'
 

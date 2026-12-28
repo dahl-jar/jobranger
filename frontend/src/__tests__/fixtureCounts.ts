@@ -1,3 +1,0 @@
-export const GOLDEN_COUNT = 57
-export const PAYLOAD_INVALID_COUNT = 160
-export const ENVELOPE_INVALID_COUNT = 38

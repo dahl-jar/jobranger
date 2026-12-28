@@ -8,12 +8,10 @@ dependencies = [
     "cryptography>=44",
     "defusedxml>=0.7.1",
     "httpx>=0.27",
-    "jsonschema==4.26.0",
     "keyring>=25.7,<26",
     "openai>=3.26,<4",
     "platformdirs>=4.12,<5",
     "pydantic>=2.14,<3",
-    "pypdf[crypto]>=6.21.4",
     "ruamel.yaml>=0.19.1,<0.20",
 ]
 
@@ -24,9 +22,7 @@ dev = [
     "mypy>=1.11",
     "types-defusedxml",
     "mutmut",
-    "jsonschema[format-nongpl]==4.26.0",
     "datamodel-code-generator==0.83.0",
-    "types-jsonschema==4.26.0.20261006",
 ]
 
 [build-system]
@@ -44,27 +40,22 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "N", "UP", "B", "S", "T20", "PT", "RET", "SIM", "PL"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101", "PLR2004", "S105"]
-"tests/contract/test_contract.py" = ["S603"]
-"scripts/*" = ["S603", "T20"]
+"tests/*" = ["S101"]
+"scripts/*" = ["S603"]
 "src/jobranger/storage/store.py" = ["S608"]
-"src/jobranger/storage/migrations.py" = ["S608"]
 "src/jobranger/matching/classify.py" = ["PLR0913", "PLR0917"]
 "src/jobranger/pipeline.py" = ["PLR0913", "N818"]
 "src/jobranger/providers/prices.py" = ["PLR0913"]
 "src/jobranger/providers/openai_compat.py" = ["PLR0913", "PLR0917"]
 "src/jobranger/sources/base.py" = ["N818"]
-"src/jobranger/child_process.py" = ["S603"]
 
 [tool.mypy]
 strict = true
 files = ["src"]
-untyped_calls_exclude = ["jsonschema.validators"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib"]
-pythonpath = ["tests", "scripts"]
 empty_parameter_set_mark = "fail_at_collect"
 
 [tool.mutmut]

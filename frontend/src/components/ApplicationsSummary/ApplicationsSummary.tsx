@@ -2,7 +2,7 @@ import { countStatuses, listedApplications } from '@/helpers/applicationStatus'
 import styles from '@/components/ApplicationsSummary/ApplicationsSummary.module.css'
 import type { Application } from '@/contract/payload.gen'
 import { formatDay, formatDayInSentence } from '@/helpers/formatDate'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 import { SectionLabel } from '@/components/SectionLabel/SectionLabel'
 

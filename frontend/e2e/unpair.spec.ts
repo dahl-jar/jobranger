@@ -1,4 +1,4 @@
-import { en } from '@/i18n/en'
+import { en } from '@/displayText/en'
 import { expect, test } from '@playwright/test'
 
 const DEMO_PATH = '/demo'

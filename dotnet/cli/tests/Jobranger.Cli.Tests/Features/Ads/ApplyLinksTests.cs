@@ -26,10 +26,8 @@ public sealed class ApplyLinksTests {
     [InlineData(RunFixtures.ApplyUrl, HttpStatusCode.NotFound, null, nameof(ApplyStatus.Expired))]
     [InlineData(RunFixtures.ApplyUrl, HttpStatusCode.Gone, null, nameof(ApplyStatus.Expired))]
     [InlineData(RunFixtures.ApplyUrl, HttpStatusCode.BadRequest, null, nameof(ApplyStatus.Unknown))]
-    [InlineData(RunFixtures.ApplyUrl, HttpStatusCode.Forbidden, null, nameof(ApplyStatus.Unknown))]
     [InlineData("https://thehub.io/jobs/1", HttpStatusCode.OK, "<script>{" + expiredMarker + "}</script>", nameof(ApplyStatus.Expired))]
     [InlineData("https://www.thehub.io/jobs/1", HttpStatusCode.OK, "<script>{" + stoppedMarker + "}</script>", nameof(ApplyStatus.Expired))]
-    [InlineData("https://thehub.io/jobs/1", HttpStatusCode.OK, expiredMarker, nameof(ApplyStatus.Expired))]
     [InlineData(RunFixtures.ApplyUrl, HttpStatusCode.OK, "<script>{" + expiredMarker + "}</script>", nameof(ApplyStatus.Active))]
     public async Task ShouldReturnUnknown_WhenPageAnswersError(string url, HttpStatusCode code, string? html, string expected) {
         FakeSourceHandler handler = new(_ => html is null ? new HttpResponseMessage(code) : Page(html));

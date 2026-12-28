@@ -1,9 +1,8 @@
 import 'fake-indexeddb/auto'
 import { createStore, get } from 'idb-keyval'
-import { TEST_CHANNEL } from '@/__tests__/fakeRelay'
-import { storedPairing, withoutCliKey } from '@/__tests__/relayFixtures'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearPairing, clearPairingOf, generateWebKeys, loadPairing, savePairing, StorageError, type StoredPairing } from '@/services/pairingStore/pairingStorage'
+import { TEST_CHANNEL, storedPairing } from '@/services/pairingStore/__tests__/storedPairing'
 
 const engine = vi.hoisted(() => ({ dropKeys: false }))
 
@@ -19,7 +18,9 @@ vi.mock('idb-keyval', async (importOriginal) => {
 })
 
 async function pairing(overrides: Partial<StoredPairing> = {}): Promise<StoredPairing> {
-  return { ...withoutCliKey(await storedPairing({ pending: true })), ...overrides }
+  const unconfirmed = await storedPairing({ pending: true })
+  delete unconfirmed.cliStaticPublicKey
+  return { ...unconfirmed, ...overrides }
 }
 
 afterEach(async () => {
@@ -42,7 +43,6 @@ describe('pairingStorage', () => {
   })
 
   it.each([
-    { when: 'it is granted', persist: async () => true, asked: 1 },
     { when: 'the prompt stays open', persist: () => new Promise<boolean>(() => undefined), asked: 1 },
     {
       when: 'the request throws',

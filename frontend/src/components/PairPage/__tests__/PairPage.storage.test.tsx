@@ -7,9 +7,9 @@ import { PairPage } from '@/components/PairPage/PairPage'
 import { PairingDepsContext } from '@/components/PairPage/pairingDepsContext'
 import { payloadFixtures } from '@/contract/fixtures.gen'
 import { clearPairing, loadPairing, savePairing, StorageError } from '@/services/pairingStore/pairingStorage'
-import { CliPeer, FakeRelay } from '@/__tests__/fakeRelay'
-import { until } from '@/__tests__/waitForAsyncWork'
-import { CLAIM_OK, TEST_AGENT } from '@/__tests__/relayFixtures'
+import { until } from '@/helpers/__tests__/waitForAsyncWork'
+import { CliPeer, FakeRelay, TEST_AGENT } from '@/services/relaySession/__tests__/fakeRelay'
+import { CLAIM_OK } from '@/components/PairPage/__tests__/successfulClaim'
 
 vi.mock('@/services/pairingStore/pairingStorage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/pairingStore/pairingStorage')>()

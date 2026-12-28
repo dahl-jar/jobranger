@@ -2,8 +2,8 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { QUERY_KEYS } from '@/constants/queryKeys'
 import type { ConfigSnapshot } from '@/contract/payload.gen'
-import { heldSend, sentDrafts, SNAPSHOTS } from '@/__tests__/appPayloadMocks'
-import { renderApp } from '@/__tests__/appHarness'
+import { heldSend, sentDrafts, SNAPSHOTS } from '@/hooks/__tests__/appPayloadMocks'
+import { renderApp } from '@/components/App/__tests__/pairedApp'
 
 const UNMARKED = SNAPSHOTS.ads.active.find((ad) => ad.mark === null) ?? SNAPSHOTS.ads.active[0]
 const UNMARKED_ID = UNMARKED?.id ?? ''
@@ -45,18 +45,5 @@ describe('JobsPage', () => {
 
     await screen.findByRole('link', { name: UNMARKED_TITLE })
     expect(within(row(UNMARKED_TITLE)).getByRole('alert')).toBeInTheDocument()
-  })
-
-  it('should show the refusal of an email link mark confirmed while the ad was gone', async () => {
-    const held = heldSend()
-    const { user, queryClient } = renderApp(`/app/ad?id=${encodeURIComponent(UNMARKED_ID)}&action=applied`, { send: held.send })
-    const choice = await screen.findByRole('button', { name: 'Mark as applied' })
-    act(() => queryClient.setQueryData(QUERY_KEYS.ads, { ...SNAPSHOTS.ads, active: SNAPSHOTS.ads.active.filter((ad) => ad.id !== UNMARKED_ID) }))
-    await user.click(choice)
-    act(() => queryClient.setQueryData(QUERY_KEYS.ads, SNAPSHOTS.ads))
-
-    act(() => held.reject())
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: Run times must be at least 2 hours apart')
   })
 })

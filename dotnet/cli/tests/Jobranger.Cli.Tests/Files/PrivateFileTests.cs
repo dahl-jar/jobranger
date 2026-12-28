@@ -41,16 +41,6 @@ public sealed class PrivateFileTests : IDisposable {
         Assert.Equal([".link.json.a1b2c3.tmp"], Directory.GetFileSystemEntries(temp.Path).Select(Path.GetFileName));
     }
 
-    [Theory]
-    [InlineData("/dev/null")]
-    [InlineData("/")]
-    public void ShouldRefuseFile_WhenPathIsNotRegularFile(string path) {
-        PrivateFileException refused =
-            Assert.Throws<PrivateFileException>(() => PrivateFile.OpenRead(path, NullLogger.Instance));
-
-        Assert.Equal("not a regular file", refused.Reason);
-    }
-
     [Fact(Timeout = 5000)]
     public async Task ShouldRefuseFile_WhenPathIsFifo() {
         string path = temp.File("secrets.json");

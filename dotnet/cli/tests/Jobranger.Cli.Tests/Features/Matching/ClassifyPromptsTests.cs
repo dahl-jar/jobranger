@@ -9,8 +9,6 @@ public sealed class ClassifyPromptsTests {
 
     [Theory]
     [InlineData("generic_utvikler", "user-generic_utvikler.txt", false)]
-    [InlineData("two_years", "user-two_years.txt", false)]
-    [InlineData("java_project", "user-java_project.txt", false)]
     [InlineData("unknown", "user-no-description.txt", true)]
     public void ShouldEqualGolden_WhenBuildingAdJson(string caseId, string golden, bool withoutDescription) {
         AdView ad = MatchingCases.Ad(MatchingCases.All()[caseId]);

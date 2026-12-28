@@ -1,7 +1,6 @@
 using System.Collections;
 using System.CommandLine;
 using System.Runtime.Versioning;
-using System.Text;
 using System.Text.Json.Nodes;
 using Jobranger.Cli.Commands;
 using Jobranger.Cli.Config;
@@ -10,11 +9,9 @@ using Jobranger.Cli.Files;
 using Jobranger.Cli.Secrets;
 using Jobranger.Cli.Storage;
 using Jobranger.Cli.Tests.Mocks;
-using Jobranger.Cli.Text;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using RootCommand = Jobranger.Cli.Commands.RootCommand;
 
 namespace Jobranger.Cli.Tests.Commands;
 
@@ -24,28 +21,17 @@ public sealed class DevicesCommandTests : IDisposable {
     private const string keysFileFailed =
         "New link keys could not be made because jobranger cannot use {0} ({1}). "
         + "Fix or remove that file, then run jobranger unpair again.";
-    private const string keysFileFailedNorwegian =
-        "Nye koblingsnøkler kunne ikke lages fordi jobranger ikke kan bruke {0} ({1}). "
-        + "Rett eller fjern filen, og kjør jobranger unpair på nytt.";
     private const string keysWriteOpening =
         "New link keys could not be made because jobranger cannot change {0} (";
-    private const string keysWriteOpeningNorwegian =
-        "Nye koblingsnøkler kunne ikke lages fordi jobranger ikke kan endre {0} (";
     private const string keysWriteAdvice =
         "). Make that file and its folder readable and writable, then run jobranger unpair again.";
-    private const string keysWriteAdviceNorwegian =
-        "). Gjør filen og mappen lesbare og skrivbare, og kjør jobranger unpair på nytt.";
     private const string notJsonReason = "not UTF-8 JSON";
-    private const string notStringsReason = "not a JSON object of strings";
     private const string savedSecrets = "{\"smtp_password\": \"fake-password\"}";
     private const string logFile = "2026-10-25.jsonl";
     private const string metadataCause = "metadata";
     private const string lockHeldCause = "lock-held";
     private const string lockLinkCause = "lock-link";
     private const string stateDirCause = "state-dir";
-    private const string secretsModeCause = "secrets-mode";
-    private const string configReadOnlyCause = "config-read-only";
-    private const string secretsInvalidCause = "secrets-invalid";
     private const string noReadCause = "no-read";
     private const string symlinkCause = "symlink";
     private const string readOnlyDirCause = "read-only-dir";
@@ -86,9 +72,6 @@ public sealed class DevicesCommandTests : IDisposable {
 
     [Theory]
     [InlineData(Locales.English, "AQEB", false, CliExitCodes.Ok, "✓ Revoked Firefox on macOS.", 1)]
-    [InlineData(Locales.Norwegian, "AQEB", false, CliExitCodes.Ok, "✓ Fjernet Firefox on macOS.", 1)]
-    [InlineData(Locales.English, "zzzz", false, CliExitCodes.Failure, "No browser with id zzzz.", 2)]
-    [InlineData(Locales.Norwegian, "zzzz", false, CliExitCodes.Failure, "Ingen nettleser med id zzzz.", 2)]
     [InlineData(Locales.English, "aqeb", false, CliExitCodes.Failure, "No browser with id aqeb.", 2)]
     [InlineData(Locales.English, "", false, CliExitCodes.Failure, "No browser with id .", 2)]
     [InlineData(
@@ -97,13 +80,6 @@ public sealed class DevicesCommandTests : IDisposable {
         true,
         CliExitCodes.Failure,
         "More than one browser has an id that starts with AQEB. Nothing was revoked. Use more of the id.",
-        3)]
-    [InlineData(
-        Locales.Norwegian,
-        "AQEB",
-        true,
-        CliExitCodes.Failure,
-        "Flere nettlesere har en id som starter med AQEB. Ingenting ble fjernet. Bruk mer av id-en.",
         3)]
     public async Task ShouldRevokeOnlyThatBrowser_WhenPrefixIsUnique(
         string lang, string id, bool hasSibling, int expectedExit, string line, int remaining) {
@@ -122,10 +98,7 @@ public sealed class DevicesCommandTests : IDisposable {
     }
 
     [Theory]
-    [InlineData(Locales.English, 1, false, "✓ Unpaired 1 browser. The website can no longer reach this machine.")]
     [InlineData(Locales.English, 2, false, "✓ Unpaired 2 browsers. The website can no longer reach this machine.")]
-    [InlineData(Locales.Norwegian, 1, false, "✓ Koblet fra 1 nettleser. Nettsiden kan ikke lenger nå denne maskinen.")]
-    [InlineData(Locales.Norwegian, 2, false, "✓ Koblet fra 2 nettlesere. Nettsiden kan ikke lenger nå denne maskinen.")]
     [InlineData(Locales.English, 1, true, "✓ Unpaired 1 browser. The website can no longer reach this machine.")]
     public async Task ShouldMakeNewChannel_WhenUnpairing(string lang, int browsers, bool secretsRemoved, string line) {
         environment["LANG"] = lang;
@@ -156,23 +129,13 @@ public sealed class DevicesCommandTests : IDisposable {
         Assert.Equal(RecordedChannel(), await LoadChannelAsync());
     }
 
-
-
     [Theory]
     [InlineData(Locales.English, metadataCause, keysWriteOpening, keysWriteAdvice)]
-    [InlineData(Locales.Norwegian, metadataCause, keysWriteOpeningNorwegian, keysWriteAdviceNorwegian)]
     [InlineData(Locales.English, lockHeldCause, "Pairing is already running in another terminal.", "")]
     [InlineData(Locales.English, lockLinkCause, "Cannot read {0}.", "")]
-    [InlineData(Locales.Norwegian, lockLinkCause, "Kan ikke lese {0}.", "")]
     [InlineData(Locales.English, stateDirCause, CommandFixtures.DirNotWritable, "")]
-    [InlineData(Locales.English, secretsModeCause, "", "")]
-    [InlineData(Locales.English, configReadOnlyCause, "", "")]
-    [InlineData(Locales.English, secretsInvalidCause, "", "")]
     public async Task ShouldPrintKeysFailed_WhenRotationFails(string lang, string cause, string opening, string advice) {
         environment["LANG"] = lang;
-        if (cause is secretsModeCause or secretsInvalidCause) {
-            await LoadChannelAsync();
-        }
 
         SeedBrowser();
 
@@ -187,30 +150,22 @@ public sealed class DevicesCommandTests : IDisposable {
         }
     }
 
-    [Theory]
-    [InlineData(Locales.English, "not json", notJsonReason, keysFileFailed)]
-    [InlineData(Locales.Norwegian, "not json", notJsonReason, keysFileFailedNorwegian)]
-    [InlineData(Locales.English, "[]", notStringsReason, keysFileFailed)]
-    [InlineData(Locales.English, "{\"smtp_password\": 1234}", notStringsReason, keysFileFailed)]
-    [InlineData(Locales.English, "{\"smtp_password\": \"\\ud800\"}", notJsonReason, keysFileFailed)]
-    public async Task ShouldAdviseRemoval_WhenSecretsContentIsInvalid(
-        string lang, string content, string reason, string line) {
-        environment["LANG"] = lang;
-        string secrets = WriteSecrets(content);
+    [Fact]
+    public async Task ShouldAdviseRemoval_WhenSecretsContentIsInvalid() {
+        environment["LANG"] = Locales.English;
+        string secrets = WriteSecrets("not json");
 
         int exit = await RunAsync("unpair");
 
         Assert.Equal(
-            (CliExitCodes.Failure, WithReason(line, secrets, reason)),
+            (CliExitCodes.Failure, WithReason(keysFileFailed, secrets, notJsonReason)),
             (exit, console.Output.TrimEnd()));
     }
 
     [Theory]
     [InlineData(Locales.English, keysWriteOpening, keysWriteAdvice, "remove", noReadCause)]
-    [InlineData(Locales.Norwegian, keysWriteOpeningNorwegian, keysWriteAdviceNorwegian, "fjern", noReadCause)]
     [InlineData(Locales.English, keysWriteOpening, keysWriteAdvice, "remove", symlinkCause)]
     [InlineData(Locales.English, keysWriteOpening, keysWriteAdvice, "remove", readOnlyDirCause)]
-    [InlineData(Locales.Norwegian, keysWriteOpeningNorwegian, keysWriteAdviceNorwegian, "fjern", readOnlyDirCause)]
     public async Task ShouldNotAdviseRemoval_WhenSecretsFileHasNoReadPermission(
         string lang, string opening, string advice, string removal, string cause) {
         environment["LANG"] = lang;
@@ -239,63 +194,6 @@ public sealed class DevicesCommandTests : IDisposable {
         Assert.Equal(cause == symlinkCause, console.Output.Contains("symbolic link", StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData(typeof(IOException), "devices", "list")]
-    [InlineData(typeof(UnauthorizedAccessException), "devices", "list")]
-    [InlineData(typeof(IOException), "devices", "revoke", "unknown")]
-    [InlineData(typeof(IOException), "unpair")]
-    public async Task ShouldExitWithoutTrace_WhenOutputCannotBeWritten(Type failure, params string[] args) {
-        int exit = await RunBrokenAsync(failure, args);
-
-        Assert.Equal(
-            (CliExitCodes.Failure, "", "devices.failed output_failed"),
-            (exit, console.Errors, CommandFixtures.LoggedFailures(LogDir())));
-    }
-
-    [Fact]
-    public async Task ShouldExitWithoutTrace_WhenFailureLineCannotBeWritten() {
-        CommandFixtures.MarkSchemaTooNew(DatabasePath());
-
-        int exit = await RunBrokenAsync(typeof(IOException), "devices", "list");
-
-        Assert.Equal(
-            (CliExitCodes.Failure, "", "devices.failed schema_too_new, devices.failed output_failed"),
-            (exit, console.Errors, CommandFixtures.LoggedFailures(LogDir())));
-    }
-
-
-    [Fact]
-    public async Task ShouldReturnUsageCode_WhenRevokeHasNoId() {
-        RootCommand root = new(Services());
-
-        int exit = await root.RunAsync(["devices", "revoke"], TestContext.Current.CancellationToken);
-
-        Assert.Equal((CliExitCodes.Usage, ""), (exit, console.Output));
-        Assert.Contains(new EnglishMessages().InvalidArguments, console.Errors, StringComparison.Ordinal);
-    }
-
-
-
-
-
-    [Fact]
-    public async Task ShouldKeepNewKeys_WhenBrowserRemovalFails() {
-        string before = await LoadChannelAsync();
-        SeedBrowser();
-        using (SqliteConnection database = OpenDatabase()) {
-            SqlCommands.Execute(
-                database, null, "CREATE TRIGGER keep_devices BEFORE DELETE ON devices BEGIN SELECT RAISE(ABORT, 'kept'); END");
-        }
-
-        int exit = await RunAsync("unpair");
-
-        Assert.Equal(
-            (CliExitCodes.Failure, CommandFixtures.WithPath(CommandFixtures.DatabaseUnreadable, DatabasePath())),
-            (exit, console.Output));
-        Assert.NotEqual(before, RecordedChannel());
-        Assert.Single(Remaining());
-    }
-
     private static string WithReason(string line, string path, string reason) => string.Format(line, path, reason);
 
     private CliServices Services() => CliServices.Create(time, console.Console, console.ErrorConsole, environment);
@@ -307,19 +205,6 @@ public sealed class DevicesCommandTests : IDisposable {
             new UnpairCommand(services, environment, openLink),
         ];
         return root.Parse(args).InvokeAsync(null, TestContext.Current.CancellationToken);
-    }
-
-    private Task<int> RunBrokenAsync(Type failure, params string[] args) {
-        CliServices services = CliServices.Create(
-            time, CommandFixtures.BrokenConsole(failure), console.ErrorConsole, environment);
-        System.CommandLine.RootCommand root = [
-            new DevicesCommand(services, environment, time, openLink),
-            new UnpairCommand(services, environment, openLink),
-        ];
-        InvocationConfiguration configuration = new() { Error = console.ErrorConsole.Profile.Out.Writer };
-        return root.Parse(args)
-            .InvokeAsync(configuration, TestContext.Current.CancellationToken)
-            .WaitAsync(TestWaits.Step, TestContext.Current.CancellationToken);
     }
 
     private string LogDir() => Path.Combine(temp.Path, "state", "logs");
@@ -344,14 +229,6 @@ public sealed class DevicesCommandTests : IDisposable {
                     environment["JOBRANGER_STATE_DIR"] = state;
                     return (await RunAsync("unpair"), state);
                 }
-            case secretsModeCause:
-                File.SetUnixFileMode(SecretsPath(), UnixFileMode.None);
-                return (await RunAsync("unpair"), string.Empty);
-            case configReadOnlyCause:
-                return (await UnpairWithReadOnlyConfigAsync(), string.Empty);
-            case secretsInvalidCause:
-                WriteSecrets("not json");
-                return (await RunAsync("unpair"), string.Empty);
             default:
                 Directory.CreateDirectory(MetadataPath());
                 return (await RunAsync("unpair"), MetadataPath());

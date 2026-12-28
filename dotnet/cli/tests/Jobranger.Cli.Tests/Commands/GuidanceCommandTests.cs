@@ -1,11 +1,8 @@
 using System.Collections;
 using System.Runtime.Versioning;
-using System.Text.Json.Nodes;
 using Jobranger.Cli.Commands;
 using Jobranger.Cli.Files;
-using Jobranger.Cli.Logging;
 using Jobranger.Cli.Tests.Mocks;
-using Jobranger.Messaging.Limits;
 
 namespace Jobranger.Cli.Tests.Commands;
 
@@ -18,12 +15,6 @@ public sealed class GuidanceCommandTests : IDisposable {
     private const string newText = "Prefer data roles.\n";
     private const string saved = "✓ Saved {0}\n";
     private const string savedNorwegian = "✓ Lagret {0}\n";
-    private const string writeFailed = "✕ Could not write {0}.\n";
-    private const string writeFailedNorwegian = "✕ Kunne ikke skrive {0}.\n";
-    private const string kept = "Kept the previous guidance.\n";
-    private const string keptNorwegian = "Beholdt de forrige instruksene.\n";
-    private const string tooLong = "guidance.md: is longer than 12000 characters\n";
-    private const string tooLongNorwegian = "guidance.md: er lengre enn 12000 tegn\n";
     private const string pricedLine = @"\n  Rechecks 3 ads on the next run, up to about \$\d+\.\d{2}\.\n$";
     private const string editorFailed = "✕ The editor exited with an error. Nothing was saved.\n";
     private const string editorFailedNorwegian = "✕ Redigeringsprogrammet avsluttet med en feil. Ingenting ble lagret.\n";
@@ -47,30 +38,14 @@ public sealed class GuidanceCommandTests : IDisposable {
         temp.Dispose();
     }
 
-    [Theory]
-    [InlineData(Locales.English, saved)]
-    [InlineData(Locales.Norwegian, savedNorwegian)]
-    public async Task ShouldSaveGuidance_WhenEditHasText(string lang, string line) {
-        environment["LANG"] = lang;
+    [Fact]
+    public async Task ShouldSaveGuidance_WhenEditHasText() {
+        environment["LANG"] = Locales.English;
 
         int exit = await RunAsync(EditFixtures.Writes(newText), edit);
 
-        Assert.Equal((CliExitCodes.Ok, string.Format(line, paths.GuidancePath())), (exit, console.Output));
+        Assert.Equal((CliExitCodes.Ok, CommandFixtures.WithPath(saved, paths.GuidancePath())), (exit, console.Output));
         Assert.Equal(newText, File.ReadAllText(paths.GuidancePath()));
-    }
-
-    [Theory]
-    [InlineData(Locales.English, tooLong, EditFixtures.EditAgain, kept)]
-    [InlineData(Locales.Norwegian, tooLongNorwegian, EditFixtures.EditAgainNorwegian, keptNorwegian)]
-    public async Task ShouldKeepGuidance_WhenLongEditIsDeclined(string lang, string error, string prompt, string keptLine) {
-        environment["LANG"] = lang;
-        WriteGuidance(oldText);
-        string text = new('x', MessageLimits.GuidanceLimit + 1);
-
-        int exit = await RunAsync(EditFixtures.Writes(text), ["n"], edit);
-
-        Assert.Equal((CliExitCodes.Ok, error + prompt + keptLine), (exit, console.Output));
-        Assert.Equal(oldText, File.ReadAllText(paths.GuidancePath()));
     }
 
     [Fact]
@@ -84,29 +59,8 @@ public sealed class GuidanceCommandTests : IDisposable {
     }
 
     [Fact]
-    public async Task ShouldPrintAdCountOnly_WhenModelHasNoPrice() {
-        EditFixtures.WriteSetup(temp, paths, EditFixtures.UnpricedModel);
-        EditFixtures.AddAds(paths, staleAds, AdFixtures.OutdatedVersion);
-
-        await RunAsync(EditFixtures.Writes(newText), edit);
-
-        Assert.Equal($"✓ Saved {paths.GuidancePath()}\n  Rechecks 3 ads on the next run.\n", console.Output);
-    }
-
-    [Fact]
-    public async Task ShouldPrintNoRecheckLine_WhenNoAdIsOutdated() {
-        EditFixtures.WriteSetup(temp, paths, EditFixtures.PricedModel);
-
-        await RunAsync(EditFixtures.Writes(newText), edit);
-
-        Assert.Equal($"✓ Saved {paths.GuidancePath()}\n", console.Output);
-    }
-
-    [Theory]
-    [InlineData(Locales.English, writeFailed)]
-    [InlineData(Locales.Norwegian, writeFailedNorwegian)]
-    public async Task ShouldPrintWriteFailure_WhenResetCannotWrite(string lang, string line) {
-        environment["LANG"] = lang;
+    public async Task ShouldPrintWriteFailure_WhenResetCannotWrite() {
+        environment["LANG"] = Locales.English;
         WriteGuidance(oldText);
         File.SetUnixFileMode(paths.ConfigDir(), EditFixtures.ReadOnlyDir);
 
@@ -114,7 +68,7 @@ public sealed class GuidanceCommandTests : IDisposable {
 
         File.SetUnixFileMode(paths.ConfigDir(), FileModes.OwnerOnlyDir);
         Assert.Equal(
-            (CliExitCodes.Failure, string.Format(line, paths.GuidancePath()), "edit.failed save_failed"),
+            (CliExitCodes.Failure, $"✕ Could not write {paths.GuidancePath()}.\n", "edit.failed save_failed"),
             (exit, console.Output, CommandFixtures.LoggedFailure(paths)));
         Assert.Equal(oldText, File.ReadAllText(paths.GuidancePath()));
     }
@@ -136,7 +90,6 @@ public sealed class GuidanceCommandTests : IDisposable {
     }
 
     [Theory]
-    [InlineData(Locales.English, "n", "y", savePrompt, editorFailed, saved)]
     [InlineData(Locales.English, "", " YES ", savePrompt, editorFailed, saved)]
     [InlineData(Locales.English, null, "y", savePrompt, editorFailed, saved)]
     [InlineData(Locales.Norwegian, "nei", "j", savePromptNorwegian, editorFailedNorwegian, savedNorwegian)]

@@ -15,12 +15,9 @@ internal sealed class ScriptedPrompter(TextWriter output, params object[] answer
 
     public List<string> Asked { get; } = [];
 
-    public List<(string Message, string? Default)> TextDefaults { get; } = [];
-
     public List<(string Message, bool Default)> ConfirmDefaults { get; } = [];
 
     public Task<string> TextAsync(string message, string? defaultValue, CancellationToken cancellationToken) {
-        TextDefaults.Add((message, defaultValue));
         string answer = Next<string>(message, cancellationToken);
         return Task.FromResult(answer.Length == 0 && defaultValue is not null ? defaultValue : answer);
     }

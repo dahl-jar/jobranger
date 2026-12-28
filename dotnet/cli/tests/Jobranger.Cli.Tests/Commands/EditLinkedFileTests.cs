@@ -78,16 +78,6 @@ public sealed class EditLinkedFileTests : IDisposable {
         Assert.NotNull(new FileInfo(paths.ContextPath()).LinkTarget);
     }
 
-    [Fact]
-    public async Task ShouldPrintWriteFailure_WhenResetLinkFolderIsMissing() {
-        File.CreateSymbolicLink(paths.GuidancePath(), temp.File(missingTarget));
-
-        int exit = await RunGuidanceAsync(EditFixtures.Exits(0), GuidanceResetCommand.CommandName);
-
-        Assert.Equal((CliExitCodes.Failure, $"✕ Could not write {paths.GuidancePath()}.\n"), (exit, console.Output));
-        Assert.NotNull(new FileInfo(paths.GuidancePath()).LinkTarget);
-    }
-
     private Task<int> RunGuidanceAsync(FakeEditorProcess editor, string subcommand) {
         GuidanceCommand command = new(
             EditFixtures.Services(environment, console), EditFixtures.EditServices(environment, editor));

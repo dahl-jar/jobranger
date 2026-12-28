@@ -2,9 +2,6 @@ using System.Collections;
 using System.CommandLine;
 using System.Runtime.Versioning;
 using Jobranger.Cli.Commands;
-using Jobranger.Cli.Config;
-using Jobranger.Cli.Features.Ads;
-using Jobranger.Cli.Features.Runs;
 using Jobranger.Cli.Files;
 using Jobranger.Cli.Platform;
 using Jobranger.Cli.Storage;
@@ -19,12 +16,9 @@ internal static class EditFixtures {
     public const string NoModel = "model:\n  provider: null\n";
     public const string PricedModel =
         "model:\n  provider: anthropic\n  model: test-model\n  price:\n    input_per_mtok: 1\n    output_per_mtok: 5\n";
-    public const string UnpricedModel = "model:\n  provider: anthropic\n  model: test-model\n  price: null\n";
     public const UnixFileMode ReadOnlyDir = UnixFileMode.UserRead | UnixFileMode.UserExecute;
     public const string EditAgain = "Edit again? (Y/n) ";
     public const string EditAgainNorwegian = "Endre igjen? (J/n) ";
-    public const string BrokenContext = "- about\n";
-    public const string BrokenContextLine = "context.yaml: is not a section of settings\n";
     public const string UnknownSetting = "nope: 1\n";
 
     private const string modelSection = "model:\n";
@@ -38,9 +32,6 @@ internal static class EditFixtures {
         int end = text.IndexOf(notifySection, StringComparison.Ordinal);
         return text[..start] + model + text[end..];
     }
-
-    public static PromptSetup CurrentPrompt(Paths paths) =>
-        PromptSetup.Load(ConfigFile.Load(paths.ConfigPath(), paths.Home()), paths);
 
     public static void WriteConfig(Paths paths, string text) {
         Directory.CreateDirectory(paths.ConfigDir());

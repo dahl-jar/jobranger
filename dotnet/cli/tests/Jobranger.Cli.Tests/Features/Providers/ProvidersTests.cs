@@ -1,7 +1,6 @@
 using Jobranger.Cli.Config;
 using Jobranger.Cli.Features.Providers;
 using Jobranger.Cli.Tests.Mocks;
-using Microsoft.Extensions.Time.Testing;
 using static Jobranger.Cli.Tests.Mocks.ProviderFixtures;
 using ProviderClients = Jobranger.Cli.Features.Providers.Providers;
 

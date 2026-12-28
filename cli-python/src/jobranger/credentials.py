@@ -1,15 +1,13 @@
 from __future__ import annotations
 
 import logging
-import os
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Literal
 
 import keyring
-from keyring.errors import KeyringError, NoKeyringError, PasswordDeleteError
+from keyring.errors import KeyringError, NoKeyringError
 
 from jobranger import paths
-from jobranger.logging_setup import log_event
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -19,15 +17,6 @@ logger = logging.getLogger(__name__)
 
 KEYRING_SERVICE = "jobranger"
 SECRETS_FILE_NAME = "secrets.json"
-ENV_VARS = {
-    "anthropic_api_key": "ANTHROPIC_API_KEY",
-    "openai_api_key": "OPENAI_API_KEY",
-    "openrouter_api_key": "OPENROUTER_API_KEY",
-}
-MASK_CHAR = "•"
-MASK_LENGTH = 12
-VISIBLE_TAIL = 4
-NO_KEYRING_ENTRY_EVENT = "credentials.keyring.no_entry"
 
 type SecretStore = Literal["keyring", "file"]
 
@@ -42,26 +31,6 @@ class CredentialsFileError(Exception):
 
 class KeyringMissingError(CredentialsUnavailableError):
     pass
-
-
-def get_secret(name: str) -> str | None:
-    env_var = ENV_VARS.get(name)
-    env_value = os.environ.get(env_var) if env_var else None
-    if env_value:
-        return env_value
-    found = find_secret(name)
-    return found[0] if found else None
-
-
-def find_secret(name: str) -> tuple[str, SecretStore] | None:
-    for store in ("keyring", "file"):
-        try:
-            value = read_secret_from(store, name)
-        except KeyringMissingError:
-            continue
-        if value is not None:
-            return value, store
-    return None
 
 
 def read_secret_from(store: SecretStore, name: str) -> str | None:
@@ -90,23 +59,6 @@ def set_secret(name: str, value: str) -> SecretStore:
             raise _unavailable(name, error) from error
         _remove_from_file(path, stored, name)
         return "keyring"
-
-
-def delete_secret(name: str) -> None:
-    with _secrets_file_errors(), paths.locked(secrets_path()):
-        path = secrets_path()
-        stored = _read_file(path)
-        try:
-            keyring.delete_password(KEYRING_SERVICE, name)
-        except (PasswordDeleteError, NoKeyringError):
-            log_event(logger, logging.DEBUG, NO_KEYRING_ENTRY_EVENT)
-        except KeyringError as error:
-            raise _unavailable(name, error) from error
-        _remove_from_file(path, stored, name)
-
-
-def mask_secret(value: str) -> str:
-    return MASK_CHAR * MASK_LENGTH + value[-VISIBLE_TAIL:]
 
 
 @contextmanager

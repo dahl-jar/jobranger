@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
-using Jobranger.Cli.Logging;
 using Microsoft.Extensions.Logging;
 
 namespace Jobranger.Cli.Tests.Logging;

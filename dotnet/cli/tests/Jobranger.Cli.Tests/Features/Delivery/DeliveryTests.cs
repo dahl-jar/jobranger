@@ -67,15 +67,13 @@ public sealed class DeliveryTests : IDisposable {
         Assert.Equal(requests, handler.Requests.Count);
     }
 
-    [Theory]
-    [InlineData(nameof(RunStatus.Locked))]
-    [InlineData(nameof(RunStatus.Cancelled))]
-    public async Task ShouldNotDeliver_WhenPassDidNotFinish(string status) {
+    [Fact]
+    public async Task ShouldNotDeliver_WhenPassDidNotFinish() {
         Ad silent = StoredAd(1);
         Ad reported = StoredAd(2);
         FakeApiHandler handler = FakeApiHandler.Json(200, DeliveryFixtures.EmptyJson);
         RunResult run = DeliveryFixtures.Result(reported) with {
-            Status = Enum.Parse<RunStatus>(status),
+            Status = RunStatus.Cancelled,
             SilentIds = [silent.Id],
         };
 

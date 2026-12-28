@@ -37,13 +37,7 @@ internal sealed class InitHarness : IDisposable {
 
     public string Profile { get; }
 
-    public string TempPath => temp.Path;
-
-    public FakeTimeProvider Clock => clock;
-
     public string Output => console.Output;
-
-    public string Errors => console.Errors;
 
     public string LastLine => console.Output.TrimEnd().Split(System.Environment.NewLine)[^1];
 

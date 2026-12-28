@@ -17,7 +17,7 @@ from jobranger.settings import Limits
 
 logger = logging.getLogger(__name__)
 
-FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
+FIXTURES = Path(__file__).resolve().parents[2] / "messages/fixtures/cli/matching"
 CASES_PATH = FIXTURES / "matching_cases.json"
 PROFILE_PATH = FIXTURES / "profile_user.yaml"
 REPLIES_PATH = FIXTURES / "matching_replies.json"

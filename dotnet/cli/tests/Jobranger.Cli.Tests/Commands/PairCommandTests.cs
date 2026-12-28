@@ -3,16 +3,12 @@ using System.CommandLine;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.Versioning;
-using System.Text;
 using Jobranger.Cli.Commands;
 using Jobranger.Cli.Features.Link;
 using Jobranger.Cli.Files;
 using Jobranger.Cli.Secrets;
-using Jobranger.Cli.Storage;
 using Jobranger.Cli.Tests.Mocks;
-using Jobranger.Cli.Text;
 using Microsoft.Extensions.Logging.Abstractions;
-using RootCommand = Jobranger.Cli.Commands.RootCommand;
 
 namespace Jobranger.Cli.Tests.Commands;
 
@@ -21,9 +17,6 @@ public sealed class PairCommandTests : IDisposable {
     private const string keysBlocked =
         "Pairing cannot start because jobranger cannot open or change {0} (open failed errno=13). "
         + "Make that file and its folder readable and writable, then run jobranger pair again.";
-    private const string keysBlockedNorwegian =
-        "Tilkoblingen kan ikke starte fordi jobranger ikke kan åpne eller endre {0} (open failed errno=13). "
-        + "Gjør filen og mappen lesbare og skrivbare, og kjør jobranger pair på nytt.";
 
     private readonly TempDir temp = new();
     private readonly RecordingConsole console = new();
@@ -41,7 +34,6 @@ public sealed class PairCommandTests : IDisposable {
 
     [Theory]
     [InlineData(typeof(IOException), false)]
-    [InlineData(typeof(UnauthorizedAccessException), false)]
     [InlineData(typeof(IOException), true)]
     public async Task ShouldExitWithoutTrace_WhenPairCodeCannotBeWritten(Type failure, bool relayIsDown) {
         if (relayIsDown) {
@@ -65,26 +57,21 @@ public sealed class PairCommandTests : IDisposable {
             (exit, console.Errors, CommandFixtures.LoggedFailures(LogDir()), relay.Handles.Count));
     }
 
-    [Theory]
-    [InlineData(Locales.English, SecretFixtures.FileName, keysBlocked)]
-    [InlineData(Locales.Norwegian, SecretFixtures.FileName, keysBlockedNorwegian)]
-    [InlineData(Locales.English, LinkMetadata.FileName, keysBlocked)]
-    public async Task ShouldPrintPermissionFix_WhenKeysFileHasNoPermissions(string lang, string name, string line) {
-        environment["LANG"] = lang;
-        string keysFile = WriteConfigFile(name, "{}");
+    [Fact]
+    public async Task ShouldPrintPermissionFix_WhenKeysFileHasNoPermissions() {
+        environment["LANG"] = Locales.English;
+        string keysFile = WriteConfigFile(SecretFixtures.FileName, "{}");
         File.SetUnixFileMode(keysFile, UnixFileMode.None);
 
         int exit = await RunAsync();
 
-        Assert.Equal((CliExitCodes.Failure, CommandFixtures.WithPath(line, keysFile)), (exit, console.Output.TrimEnd()));
+        Assert.Equal((CliExitCodes.Failure, CommandFixtures.WithPath(keysBlocked, keysFile)), (exit, console.Output.TrimEnd()));
         Assert.Contains("keys_blocked", LogText(), StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(SecretFixtures.FileName)]
-    [InlineData(LinkMetadata.FileName)]
-    public async Task ShouldAdviseUnpair_WhenKeysFileIsNotJson(string name) {
-        WriteConfigFile(name, "not json");
+    [Fact]
+    public async Task ShouldAdviseUnpair_WhenKeysFileIsNotJson() {
+        WriteConfigFile(SecretFixtures.FileName, "not json");
 
         int exit = await RunAsync();
 

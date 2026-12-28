@@ -27,14 +27,11 @@ STORE_FIELD = "store"
 CHANNEL_FIELD = "channel"
 SIGNING_FIELD = "signing"
 AGREEMENT_FIELD = "agreement"
-PAIR_START_PURPOSE = "pair.start"
 CHANNEL_PREFIX = b"jobranger-chan"
-PROOF_PREFIX = "jobranger relay v1\n"
 KEY_BYTES = 32
 STORED_KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 STORES: dict[str, credentials.SecretStore] = {"keyring": "keyring", "file": "file"}
 CREATED_EVENT = "link.keys.created"
-ROTATED_EVENT = "link.keys.rotated"
 UNPAIR_HINT = "run `jobranger unpair` to make new ones"
 
 
@@ -71,23 +68,8 @@ def load_or_create_keys() -> LinkKeys:
     return created
 
 
-def rotate_keys() -> LinkKeys:
-    try:
-        with _locked():
-            rotated = _record(_new_pair())
-    except (paths.PrivateFileError, credentials.CredentialsFileError) as error:
-        raise LinkKeyError(str(error)) from error
-    log_event(logger, logging.INFO, ROTATED_EVENT)
-    return rotated
-
-
 def channel_id(signing_public: bytes) -> str:
     return _encode(hashlib.sha256(CHANNEL_PREFIX + signing_public).digest())
-
-
-def ownership_proof(keys: LinkKeys, purpose: str, nonce: str) -> bytes:
-    message = f"{PROOF_PREFIX}{purpose}\n{nonce}"
-    return keys.signing.sign(message.encode("utf-8"))
 
 
 def _load_unlocked() -> tuple[LinkKeys | None, LinkKeyError | None]:

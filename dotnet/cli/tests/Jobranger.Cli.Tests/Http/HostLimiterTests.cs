@@ -17,8 +17,6 @@ public sealed class HostLimiterTests {
     [Theory(Timeout = testTimeoutMs)]
     [InlineData(host, 2, 1000)]
     [InlineData("www.finn.no", 1, 2000)]
-    [InlineData("www.linkedin.com", 1, 3000)]
-    [InlineData("pam-stilling-feed.nav.no", 4, 500)]
     public async Task ShouldSpaceRequests_WhenHostHasOwnRule(string ruleHost, int burst, int dueMs) {
         for (int request = 0; request < burst; request++) {
             await limiter.AcquireAsync(ruleHost, TestContext.Current.CancellationToken);

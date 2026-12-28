@@ -1,6 +1,6 @@
 import type { Recheck } from '@/contract/payload.gen'
 import { formatUsd } from '@/helpers/formatUsd'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 
 export function describeRecheck(recheck: Recheck | undefined, text: Messages): string | undefined {
   if (recheck === undefined || recheck.ads === 0) return undefined

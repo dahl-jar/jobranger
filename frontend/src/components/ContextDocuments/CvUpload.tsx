@@ -6,7 +6,7 @@ import { UploadNotice } from '@/components/ContextDocuments/UploadNotice'
 import { useFileUpload } from '@/components/ContextDocuments/useFileUpload'
 import type { UploadFile } from '@/components/ContextDocuments/readUploadFile'
 import { uploadErrorText } from '@/components/ContextDocuments/uploadErrorText'
-import type { Messages } from '@/i18n/en'
+import type { Messages } from '@/displayText/en'
 import { useText } from '@/hooks/useLanguage'
 import { Icon } from '@/components/Icon/Icon'
 

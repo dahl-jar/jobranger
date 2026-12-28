@@ -12,8 +12,6 @@ internal static class LaxGolden {
     public static JsonArray Rows(string fileName) =>
         JsonNode.Parse(MatchingFixtures.GoldenText(folder, fileName))!.AsArray();
 
-    public static TheoryData<int> Indexes(JsonArray rows) => [.. Enumerable.Range(0, rows.Count)];
-
     public static long? ReprBits(string? pythonRepr) => pythonRepr switch {
         null => null,
         infinity => Bits(double.PositiveInfinity),

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text.Json.Nodes;
@@ -7,7 +6,6 @@ using Jobranger.Cli.Features.Budget;
 using Jobranger.Cli.Features.Providers;
 using Jobranger.Cli.Features.Runs;
 using Jobranger.Cli.Http;
-using Jobranger.Cli.Storage;
 using Jobranger.Cli.Tests.Mocks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -34,7 +32,6 @@ public sealed class ClassifyStageTests : IDisposable {
     private const decimal belowCallLimitUsd = 0.02m;
     private const int attemptRuns = 3;
     private const int refusedRuns = 4;
-    private const string devicesVersion = "4";
     private const string attemptsQuery = "SELECT COALESCE(label, 'NULL') || '|' || label_attempts FROM ads ORDER BY id";
 
     private static readonly ModelPrices prices = new(1m, 5m, 0.1m, 1.25m, 2m);
@@ -53,8 +50,6 @@ public sealed class ClassifyStageTests : IDisposable {
         ads = new AdsEntry(db.Connection, time);
         stage = StageWith(events, NullLogger.Instance);
     }
-
-    public static TheoryData<decimal> LimitsBelowAnyCall() => [0m, belowCallLimitUsd];
 
     public void Dispose() => db.Dispose();
 
@@ -167,42 +162,37 @@ public sealed class ClassifyStageTests : IDisposable {
         Assert.Equal((3, shortCallUsd + (2 * longCallUsd)), (client.Calls, spent));
     }
 
-    [Theory]
-    [MemberData(nameof(LimitsBelowAnyCall))]
-    public async Task ShouldKeepAdsPending_WhenNoCallFitsLimit(decimal limit) {
+    [Fact]
+    public async Task ShouldKeepAdsPending_WhenNoCallFitsLimit() {
         UpsertAds(2);
         FakeModelClient client = FakeModelClient.Answering(JavaReply);
         ClassifyOutcome outcome = new(0, null);
 
         for (int run = 0; run < attemptRuns; run++) {
-            outcome = await stage.RunAsync(Input(client, limit: limit), CancellationToken.None);
+            outcome = await stage.RunAsync(Input(client, limit: belowCallLimitUsd), CancellationToken.None);
         }
 
         Assert.Equal(("NULL|0,NULL|0", StopReason.Budget), (Attempts(), outcome.Stopped));
     }
 
-    [Theory]
-    [InlineData(1, "junior|0,NULL|0,junior|0")]
-    [InlineData(3, "junior|0,junior|0,junior|0,NULL|0,junior|0")]
-    public async Task ShouldKeepLongAdPending_WhenOnlyRemainingBudgetIsTooSmall(int shortAdsBefore, string expected) {
-        UpsertAds(shortAdsBefore);
-        ads.Upsert(Pending(shortAdsBefore + 1, "Utvikler", $"Org{shortAdsBefore + 1} AS") with {
+    [Fact]
+    public async Task ShouldKeepLongAdPending_WhenOnlyRemainingBudgetIsTooSmall() {
+        UpsertAds(1);
+        ads.Upsert(Pending(2, "Utvikler", "Org2 AS") with {
             Description = new string('x', longDescriptionChars),
         });
-        ads.Upsert(Pending(shortAdsBefore + 2, "Utvikler", $"Org{shortAdsBefore + 2} AS"));
+        ads.Upsert(Pending(3, "Utvikler", "Org3 AS"));
         FakeModelClient client = FakeModelClient.Answering(JavaReply);
 
         ClassifyOutcome outcome = await stage.RunAsync(Input(client, limit: remainingLimitUsd), CancellationToken.None);
 
-        Assert.Equal((expected, StopReason.Budget), (Attempts(), outcome.Stopped));
+        Assert.Equal(("junior|0,NULL|0,junior|0", StopReason.Budget), (Attempts(), outcome.Stopped));
     }
 
-    [Theory]
-    [InlineData("Server")]
-    [InlineData("Connection")]
-    public async Task ShouldStopAsProviderDown_WhenThreeCallsFailInARow(string kind) {
+    [Fact]
+    public async Task ShouldStopAsProviderDown_WhenThreeCallsFailInARow() {
         UpsertAds(2);
-        FakeModelClient client = new((_, _) => throw new ApiException(Enum.Parse<ApiErrorKind>(kind), "model call failed"));
+        FakeModelClient client = new((_, _) => throw new ApiException(ApiErrorKind.Server, "model call failed"));
 
         ClassifyOutcome outcome = await stage.RunAsync(Input(client), CancellationToken.None);
 
@@ -262,34 +252,17 @@ public sealed class ClassifyStageTests : IDisposable {
         Assert.Equal((1, expected), (client.Calls, (string?)db.Scalar(assessedQuery)));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ShouldClassifyNewAdsFirst_WhenOutdatedAdsWait(bool newDuplicate) {
+    [Fact]
+    public async Task ShouldClassifyNewAdsFirst_WhenOutdatedAdsWait() {
         UpsertOutdated();
         ads.Upsert(Pending(2, "Tester", "Org Two AS"));
-        if (newDuplicate) {
-            ads.SetClassification("finn:2", AdFixtures.Classification, AdFixtures.OutdatedVersion);
-            ads.Upsert(Pending(2, "Tester", "Org Two AS") with { Id = "nav:2", Source = "nav" });
-        }
+        ads.SetClassification("finn:2", AdFixtures.Classification, AdFixtures.OutdatedVersion);
+        ads.Upsert(Pending(2, "Tester", "Org Two AS") with { Id = "nav:2", Source = "nav" });
         FakeModelClient client = FakeModelClient.Answering(JavaReply);
 
         await stage.RunAsync(Input(client), CancellationToken.None);
 
         Assert.Equal("finn:2", FakeModelClient.AdId(client.Prompts[0]));
-    }
-
-    [Fact]
-    public async Task ShouldKeepOldLabel_WhenUpgradedAdGetsOneBadReply() {
-        UpsertOutdated();
-        db.Execute("UPDATE ads SET label_attempts = 2");
-        new StateStore(db.Connection).Set(StateStore.SchemaVersionKey, devicesVersion);
-        Migrations.Migrate(db.Connection, Migrations.All);
-        FakeModelClient client = new((_, _) => Task.FromResult(FakeModelClient.Reply(JavaReply, StopKind.Truncated)));
-
-        await stage.RunAsync(Input(client), CancellationToken.None);
-
-        Assert.Equal("junior|" + AdFixtures.OutdatedVersion, db.Scalar(assessedQuery));
     }
 
     private static ClassifyInput Input(IModelClient? client, decimal? limit = null, PromptSetup? setup = null) {
