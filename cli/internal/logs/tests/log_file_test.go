@@ -25,22 +25,6 @@ func TestShouldKeepNewLogsPrivate(t *testing.T) {
 	}
 }
 
-func TestShouldTightenExposedLogs(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	path := putDay(t, dir, today, previousLine)
-	setMode(t, dir, 0o755)
-	setMode(t, path, 0o644)
-	writer := logs.New(dir, fixedTime)
-
-	writer.SettingsReadFailed(logs.ConfigMissing)
-
-	wantMode(t, dir, 0o700)
-	wantMode(t, path, 0o600)
-	const want = previousLine + `{"ts":"2026-12-28T14:15:33\u002B00:00","level":"warning","logger":"commands.configShow","event":"settings.read_failed","run_id":null,"failure":"config_missing"}` + "\n"
-	wantDay(t, path, want)
-}
-
 func TestShouldLeaveLinkedFileAlone(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

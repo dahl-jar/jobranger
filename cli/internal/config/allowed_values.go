@@ -3,6 +3,7 @@ package config
 import (
 	"math/big"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -104,8 +105,43 @@ func runTimes(times []string) []Problem {
 	return problems
 }
 
+var percentEscape = regexp.MustCompile(`%[[:xdigit:]]{2}|%`)
+
+func escapePercent(value string) string {
+	return percentEscape.ReplaceAllStringFunc(value, func(match string) string {
+		if match == "%" {
+			return "%25"
+		}
+		return match
+	})
+}
+
+func escapedURL(value string) string {
+	scheme, rest, ok := strings.Cut(value, "://")
+	if !ok || !strings.Contains(rest, "%") {
+		return value
+	}
+	authority, fragment, hasFragment := strings.Cut(rest, "#")
+	authority, query, hasQuery := strings.Cut(authority, "?")
+	authority, path, hasPath := strings.Cut(authority, "/")
+	if separator := strings.LastIndexByte(authority, '@'); separator >= 0 {
+		authority = escapePercent(authority[:separator]) + authority[separator:]
+	}
+	result := scheme + "://" + authority
+	if hasPath {
+		result += "/" + escapePercent(path)
+	}
+	if hasQuery {
+		result += "?" + query
+	}
+	if hasFragment {
+		result += "#" + escapePercent(fragment)
+	}
+	return result
+}
+
 func ollamaRoot(value string) (string, bool) {
-	parsed, err := url.Parse(strings.Trim(value, asciiSpace))
+	parsed, err := url.Parse(escapedURL(strings.Trim(value, asciiSpace)))
 	if err != nil || parsed.Scheme != "http" && parsed.Scheme != "https" || parsed.Hostname() == "" {
 		return value, false
 	}
@@ -127,6 +163,10 @@ func ollamaRoot(value string) (string, bool) {
 	return normalized.String(), true
 }
 
+func invalidHost(host string) bool {
+	return strings.ContainsAny(host, "[]:") || strings.HasPrefix(host, ".") || strings.Contains(host, "..")
+}
+
 func ollamaHost(parsed *url.URL) (string, bool) {
 	host := strings.ToLower(parsed.Hostname())
 	if strings.HasPrefix(parsed.Host, "[") {
@@ -134,7 +174,7 @@ func ollamaHost(parsed *url.URL) (string, bool) {
 			return "", false
 		}
 		host = "[" + host + "]"
-	} else if strings.ContainsAny(host, "[]:") {
+	} else if invalidHost(host) {
 		return "", false
 	}
 	if port := parsed.Port(); port != "" {

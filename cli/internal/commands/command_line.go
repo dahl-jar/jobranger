@@ -106,10 +106,14 @@ func (parsed *request) argument(word string) {
 	parsed.unknown = append(parsed.unknown, word)
 }
 
+func printableText(value string) string {
+	return string([]rune(value))
+}
+
 func (parsed *request) errors(texts displaytext.Arguments) string {
 	var lines []string
 	for _, word := range parsed.unknown {
-		lines = append(lines, fmt.Sprintf(texts.Unknown, string([]rune(word))))
+		lines = append(lines, fmt.Sprintf(texts.Unknown, printableText(word)))
 	}
 	if parsed.misuse {
 		lines = append(lines, fmt.Sprintf(texts.Option, versionOption))

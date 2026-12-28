@@ -21,7 +21,7 @@ func showConfig(locations userfolders.Folders, texts displaytext.Settings) (outp
 		output, failure = readFailure(err, texts)
 		return output, failure, true
 	}
-	return "# " + path + "\n" + strings.TrimRight(text, "\n") + "\n", "", false
+	return "# " + printableText(path) + "\n" + strings.TrimRight(text, "\n") + "\n", "", false
 }
 
 func readFailure(err error, texts displaytext.Settings) (string, logs.Failure) {

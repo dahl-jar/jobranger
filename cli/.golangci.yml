@@ -39,11 +39,18 @@ linters:
     generated: strict
     rules:
       - path: ^internal/config/config_file\.go$
-        linters: [gosec]
+        linters:
+          - gosec
         text: G304
       - path: ^internal/logs/log_file\.go$
-        linters: [gosec]
+        linters:
+          - gosec
         text: G304
+      - path: ^internal/logs/log_file\.go$
+        linters:
+          - gosec
+        text: G302
+        source: 'return os\.Chmod\(dir, folderMode\)'
       - path: _test\.go
         linters:
           - gosec

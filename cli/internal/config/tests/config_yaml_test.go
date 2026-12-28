@@ -20,6 +20,7 @@ func TestShouldKeepFirstLanguage(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, text, want string }{
 		{"should prefer first language despite field errors", "language: nb\nlanguage: en\nmodel: {provider: other}", "nb"},
+		{"should read language below YAML version", "%YAML 1.2\n---\nlanguage: nb", "nb"},
 		{"should ignore missing file", "", ""},
 		{"should ignore unsupported language", "language: fr\nlanguage: en", ""},
 		{"should ignore malformed document", "language: en\nx: [", ""},
@@ -85,6 +86,17 @@ func TestShouldStopAtDepthLimit(t *testing.T) {
 	}
 }
 
+func TestShouldAcceptYAMLVersion(t *testing.T) {
+	t.Parallel()
+	text := "# %YAML  1.02#c\n\n%YAML  1.02#c\n---\n" + profile
+
+	settings := parse(t, text)
+
+	if settings.Profile.Path != home+"/cv" {
+		t.Errorf("path = %q, want %q", settings.Profile.Path, home+"/cv")
+	}
+}
+
 func TestShouldKeepPrintableText(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, path, want string }{
@@ -120,6 +132,8 @@ func TestShouldStopAtFatalProblem(t *testing.T) {
 		problem    config.Problem
 	}{
 		{"should replace duplicates with alias", "a: &one 1\na: 2\nb: [*one]", config.Problem{Location: "b.0", Kind: config.AliasUsed}},
+		{"should locate fault below YAML version", "%YAML 1.2\n---\nprofile: {path: cv}\nmodel: [\n", config.Problem{Location: fileName, Kind: config.NotYAML, Line: 5}},
+		{"should reject YAML 1.4", "%YAML 1.4\n---\nprofile: {path: cv}", config.Problem{Location: fileName, Kind: config.NotYAML, Line: 1}},
 		{"should report second document", "a: b\n---\nc: d", config.Problem{Location: fileName, Kind: config.NotYAML, Line: 2}},
 		{"should reject complex key", "a: b\n? [x]\n: y", config.Problem{Location: fileName, Kind: config.NotYAML, Line: 2}},
 		{"should locate control character", "a: [\nb: x\x01", config.Problem{Location: fileName, Kind: config.NotYAML, Line: 2}},

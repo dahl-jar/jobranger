@@ -193,6 +193,31 @@ func TestShouldShowConfig(t *testing.T) {
 	}
 }
 
+func TestShouldPrintInvalidFolderBytesAsReplacements(t *testing.T) {
+	t.Parallel()
+	environment, root := setup(t, "en")
+	source := installConfig(t, root, "config.yaml")
+	dir := filepath.Join(root, "c\xff\xfe")
+	if err := os.Rename(filepath.Join(root, "c"), dir); err != nil {
+		if errors.Is(err, syscall.EILSEQ) || errors.Is(err, syscall.EINVAL) {
+			t.Skipf("file system refused folder name: %v", err)
+		}
+		t.Fatal(err)
+	}
+	lookup := environment.Lookup
+	environment.Lookup = func(name string) (string, bool) {
+		if name == "JOBRANGER_CONFIG_DIR" {
+			return dir, true
+		}
+		return lookup(name)
+	}
+
+	status := commands.Run(t.Context(), []string{"config", "show"}, environment)
+
+	path := filepath.Join(root, "c\ufffd\ufffd", "config.yaml")
+	wantResult(t, environment, status, 0, "# "+path+"\n"+strings.TrimRight(source, "\n")+"\n", "")
+}
+
 func TestShouldReportUnavailableCommands(t *testing.T) {
 	t.Parallel()
 	const english = "The Go CLI does not support this command yet.\n"

@@ -17,17 +17,12 @@ func prepareFolder(dir string) error {
 	if err := os.MkdirAll(dir, folderMode); err != nil {
 		return err
 	}
-	folder, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer closeQuietly(folder)
-	info, err := folder.Stat()
+	info, err := os.Stat(dir)
 	if err != nil {
 		return err
 	}
 	if info.Mode()&exposedBits != 0 {
-		return folder.Chmod(folderMode)
+		return os.Chmod(dir, folderMode)
 	}
 	return nil
 }

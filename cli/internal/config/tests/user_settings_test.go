@@ -189,6 +189,12 @@ func TestShouldNormalizeOllamaRoot(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, url, want string }{
 		{"should strip version and default port", "HTTPS://User@EXAMPLE.org:443/a/../base/v1/v1/?a=1#frag", "https://User@example.org/base?a=1#frag"},
+		{"should escape percent before version", "https://host/%/v1", "https://host/%25"},
+		{"should escape nonhex digits", "https://host/%zz", "https://host/%25zz"},
+		{"should keep complete escapes", "https://host/%2F%2", "https://host/%2F%252"},
+		{"should escape fragment", "http://host/#%", "http://host#%25"},
+		{"should escape username", "http://u%:p@host", "http://u%25:p@host"},
+		{"should keep one trailing dot", "http://a.b.", "http://a.b."},
 		{"should preserve IPv6 brackets", "http://[::1]:11434", "http://[::1]:11434"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -204,13 +210,25 @@ func TestShouldNormalizeOllamaRoot(t *testing.T) {
 	}
 }
 
-func TestShouldRejectOutOfRangeOllamaPort(t *testing.T) {
+func TestShouldRejectInvalidOllamaHost(t *testing.T) {
 	t.Parallel()
-	text := ollama + "http://localhost:99999"
+	for _, tc := range []struct{ name, url string }{
+		{"should reject oversized port", "http://localhost:99999"},
+		{"should reject leading dot", "http://.a"},
+		{"should reject empty inner label", "http://user@a..b"},
+		{"should reject two trailing dots", "http://a.."},
+		{"should reject percent in hostname", "http://ho%st"},
+		{"should reject lone dot", "http://."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			text := ollama + tc.url
 
-	_, err := config.Parse(text, fileName, home)
+			_, err := config.Parse(text, fileName, home)
 
-	wantProblems(t, err, config.Problem{Location: "model.ollama_url", Kind: config.NotOllamaURL})
+			wantProblems(t, err, config.Problem{Location: "model.ollama_url", Kind: config.NotOllamaURL})
+		})
+	}
 }
 
 const email = profile + "notify:\n  email:\n    "
@@ -245,21 +263,42 @@ func TestShouldValidateSenderAlphabet(t *testing.T) {
 
 func TestShouldAcceptInternationalMailHosts(t *testing.T) {
 	t.Parallel()
-	text := email + "address: a@blå.no\n    smtp_url: smtps://[::1]:465/"
+	for _, tc := range []struct{ name, address, smtp string }{
+		{"should accept international letters", "a@blå.no", "smtps://[::1]:465/"},
+		{"should allow inner hyphens", "a@ab--cd.test", "smtp://12--34.test"},
+		{"should keep ASCII labels literal", "a@xn--a.test", "SMTP://ab--cd.test"},
+		{"should map international labels with hyphens", "a@ß--x.test", "smtp://bé--x.test"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			text := email + "address: " + tc.address + "\n    smtp_url: " + tc.smtp
 
-	settings := parse(t, text)
+			settings := parse(t, text)
 
-	got := settings.Notify.Email
-	if got.Address == nil || *got.Address != "a@blå.no" || got.SMTPURL == nil || *got.SMTPURL != "smtps://[::1]:465/" {
-		t.Errorf("unexpected mail settings %+v", got)
+			got := settings.Notify.Email
+			if got.Address == nil || *got.Address != tc.address || got.SMTPURL == nil || *got.SMTPURL != tc.smtp {
+				t.Errorf("unexpected mail settings %+v", got)
+			}
+		})
 	}
 }
 
 func TestShouldRejectInvalidMailHosts(t *testing.T) {
 	t.Parallel()
-	text := email + "address: a@bad_host\n    smtp_url: smtp://host:0"
+	for _, tc := range []struct{ name, address, smtp string }{
+		{"should reject underscore and zero port", "a@bad_host", "smtp://host:0"},
+		{"should reject long s in SMTP scheme", "a@bad_host", "ſmtp://host"},
+		{"should reject outer hyphens", "a@ab--.test", "smtp://-ab.test"},
+		{"should reject empty labels", "a@a..test", "smtp://a..test"},
+		{"should reject oversized labels", "a@" + strings.Repeat("a", 64), "smtp://" + strings.Repeat("abc.", 63) + "ab"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			text := email + "address: " + tc.address + "\n    smtp_url: " + tc.smtp
 
-	_, err := config.Parse(text, fileName, home)
+			_, err := config.Parse(text, fileName, home)
 
-	wantProblems(t, err, config.Problem{Location: "notify.email.address", Kind: config.NotAddress}, config.Problem{Location: "notify.email.smtp_url", Kind: config.NotSMTPURL})
+			wantProblems(t, err, config.Problem{Location: "notify.email.address", Kind: config.NotAddress}, config.Problem{Location: "notify.email.smtp_url", Kind: config.NotSMTPURL})
+		})
+	}
 }

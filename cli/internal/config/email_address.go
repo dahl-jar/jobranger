@@ -2,6 +2,7 @@ package config
 
 import (
 	"net/netip"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -14,14 +15,44 @@ const (
 	phraseSymbols = atomSymbols + ". "
 )
 
-var mailDomain = idna.New(idna.MapForLookup(), idna.Transitional(false), idna.StrictDomainName(true), idna.BidiRule(), idna.VerifyDNSLength(true))
+var mailDomain = idna.New(idna.MapForLookup(), idna.Transitional(false), idna.StrictDomainName(true), idna.BidiRule(), idna.CheckHyphens(false))
+
+var mailLabel = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$`)
+
+func nonASCII(char rune) bool {
+	return char > unicode.MaxASCII
+}
 
 func domain(value string) bool {
 	if strings.IndexFunc(value, func(char rune) bool { return unicode.IsSpace(char) || unicode.IsControl(char) }) >= 0 {
 		return false
 	}
-	ascii, err := mailDomain.ToASCII(value)
-	return err == nil && ascii != "" && !strings.HasPrefix(ascii, ".") && !strings.HasSuffix(ascii, ".") && !strings.Contains(ascii, "..")
+	if strings.IndexFunc(value, nonASCII) >= 0 {
+		for label := range strings.SplitSeq(value, ".") {
+			if strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
+				return false
+			}
+		}
+		ascii, err := mailDomain.ToASCII(value)
+		if err != nil {
+			return false
+		}
+		value = ascii
+	}
+	return validLabels(value)
+}
+
+func validLabels(host string) bool {
+	const maxDomainLength, maxLabelLength = 253, 63
+	if len(host) > maxDomainLength {
+		return false
+	}
+	for label := range strings.SplitSeq(host, ".") {
+		if len(label) > maxLabelLength || !mailLabel.MatchString(label) {
+			return false
+		}
+	}
+	return true
 }
 
 func address(value string) bool {
@@ -77,7 +108,7 @@ func ipv6(host string) bool {
 
 func smtp(value string) bool {
 	scheme, rest, ok := strings.Cut(value, "://")
-	if !ok || !strings.EqualFold(scheme, "smtp") && !strings.EqualFold(scheme, "smtps") {
+	if !ok || strings.IndexFunc(scheme, nonASCII) >= 0 || !strings.EqualFold(scheme, "smtp") && !strings.EqualFold(scheme, "smtps") {
 		return false
 	}
 	return smtpAuthority(strings.TrimSuffix(rest, "/"))

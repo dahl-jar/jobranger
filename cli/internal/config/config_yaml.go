@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -34,6 +35,25 @@ func Language(path string) (string, bool) {
 	return "", false
 }
 
+var yamlVersion = regexp.MustCompile(`^%YAML +0*1\.0*[0-3] *(#.*)?$`)
+
+func loaderText(text string) string {
+	offset := 0
+	for line := range strings.Lines(text) {
+		content := strings.TrimSuffix(line, "\n")
+		trimmed := strings.TrimLeft(content, " \t")
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			offset += len(line)
+			continue
+		}
+		if yamlVersion.MatchString(content) {
+			return text[:offset] + "%YAML 1.1" + text[offset+len(content):]
+		}
+		break
+	}
+	return text
+}
+
 func document(text, fileName string) (*yaml.Node, []Problem) {
 	invalid := func(line int) (*yaml.Node, []Problem) {
 		return nil, []Problem{{Location: fileName, Kind: NotYAML, Line: line}}
@@ -41,7 +61,7 @@ func document(text, fileName string) (*yaml.Node, []Problem) {
 	if line := controlLine(text); line != 0 {
 		return invalid(line)
 	}
-	loader, err := yaml.NewLoader(strings.NewReader(text))
+	loader, err := yaml.NewLoader(strings.NewReader(loaderText(text)))
 	if err != nil {
 		return invalid(errorLine(err))
 	}
