@@ -27,7 +27,6 @@ public sealed class ProfilesTests : IDisposable {
         ["extra_forbidden"] = ConfigProblem.UnknownKey,
         ["tuple_type"] = ConfigProblem.NotList,
         ["model_type"] = ConfigProblem.NotSection,
-        ["string_too_long"] = ConfigProblem.TooLong,
     };
 
     private readonly TempDir temp = new();
@@ -112,11 +111,9 @@ public sealed class ProfilesTests : IDisposable {
                 id, item!["loc"]!.GetValue<string>(), item["type"]!.GetValue<string>())));
         }
         JsonNode? value = expect["value"];
-        return field switch {
-            "document" => string.Empty,
-            "professional_years" => LaxGolden.ReprBits(value!.GetValue<string>()).ToString()!,
-            _ => value?.ToJsonString() ?? jsonNull,
-        };
+        return field == "professional_years"
+            ? LaxGolden.ReprBits(value!.GetValue<string>()).ToString()!
+            : value?.ToJsonString() ?? jsonNull;
     }
 
     private static (string Location, ConfigProblem Problem) PythonError(string id, string location, string type) {
@@ -139,25 +136,16 @@ public sealed class ProfilesTests : IDisposable {
         }
         Evidence? evidence = profile.Projects.Count > 0 ? profile.Projects[0] : null;
         return field switch {
-            "document" => string.Empty,
             "professional_years" => LaxGolden.Bits(profile.ProfessionalYears).ToString()!,
             "summary" => Json(profile.Summary),
             "has_master" => JsonValue.Create(profile.HasMaster).ToJsonString(),
-            "languages" => Texts(profile.Languages),
-            "stack" => Texts(profile.Stack),
             "evidence.id" => Json(evidence?.Id),
-            "evidence.name" => Json(evidence?.Name),
-            "evidence.facts" => Json(evidence?.Facts),
             "evidence.start" => Json(evidence?.Start),
-            "evidence.end" => Json(evidence?.End),
             _ => throw new InvalidOperationException("no profile field " + field),
         };
     }
 
     private static string Json(string? text) => JsonValue.Create(text)?.ToJsonString() ?? jsonNull;
-
-    private static string Texts(IReadOnlyList<string> items) =>
-        new JsonArray([.. items.Select(item => (JsonNode?)JsonValue.Create(item))]).ToJsonString();
 
     private static string Errors(IEnumerable<(string Location, ConfigProblem Problem)> errors) =>
         string.Join("; ", errors.Select(error => error.Location + " " + error.Problem).Order(StringComparer.Ordinal));

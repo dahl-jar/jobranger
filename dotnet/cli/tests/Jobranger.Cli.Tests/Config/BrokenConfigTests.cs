@@ -4,12 +4,11 @@ using Jobranger.Cli.Tests.Mocks;
 namespace Jobranger.Cli.Tests.Config;
 
 public sealed class BrokenConfigTests {
-    private const string broken = "Broken";
-
     [Theory]
     [InlineData("01-unterminated-quote.yaml", "01-unterminated-quote.yaml", nameof(ConfigProblem.NotYaml))]
     [InlineData("04-duplicate.yaml", "model.model", nameof(ConfigProblem.DuplicateKey))]
     [InlineData("05-alias.yaml", "notify.email.smtp_user", nameof(ConfigProblem.AliasUsed))]
+    [InlineData("07-latin1.yaml", "07-latin1.yaml", nameof(ConfigProblem.NotUtf8))]
     [InlineData("08-bool-wrong.yaml", "sources.nav", nameof(ConfigProblem.NotBoolean))]
     [InlineData("09-number-wrong.yaml", "model.monthly_limit_usd", nameof(ConfigProblem.NotNumber))]
     [InlineData("10-provider-choice.yaml", "model.provider", nameof(ConfigProblem.NotChoice))]
@@ -34,7 +33,7 @@ public sealed class BrokenConfigTests {
     [InlineData("43-profile-path-empty.yaml", "profile.path", nameof(ConfigProblem.Required))]
     [InlineData("45-places-nested.yaml", "targets.places.0", nameof(ConfigProblem.NotText))]
     public void ShouldReportLocation_WhenConfigFileIsBroken(string file, string location, string problem) {
-        string path = ConfigFixtures.ConfigTestData(broken, file);
+        string path = ConfigFixtures.ConfigTestData("Broken", file);
 
         ConfigInvalidException invalid = Assert.Throws<ConfigInvalidException>(
             () => ConfigFile.Load(path, ConfigFixtures.Home));

@@ -9,9 +9,6 @@ public sealed class TestIsolation : IDisposable {
     private const string productPrefix = "JOBRANGER_";
     private const string rootPrefix = "jobranger-tests-";
 
-    private static readonly string[] allowedSwitches =
-        ["JOBRANGER_SECRET_STORE_LIVE"];
-
     private static readonly string[] proxyVariables =
         ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"];
 
@@ -40,10 +37,11 @@ public sealed class TestIsolation : IDisposable {
         Set(SecretStores.SelectVariable, SecretStores.FileOnly);
     }
 
-    public string Root { get; }
+    private string Root { get; }
 
-    public static string[] VariablesToClear(IEnumerable<string> inherited) =>
-        [.. inherited.Where(name => IsClearedProductVariable(name) || proxyVariables.Contains(name, StringComparer.Ordinal))];
+    private static string[] VariablesToClear(IEnumerable<string> inherited) =>
+        [.. inherited.Where(name => name.StartsWith(productPrefix, StringComparison.Ordinal)
+            || proxyVariables.Contains(name, StringComparer.Ordinal))];
 
     public void Dispose() {
         foreach (KeyValuePair<string, string?> variable in original) {
@@ -51,10 +49,6 @@ public sealed class TestIsolation : IDisposable {
         }
         Directory.Delete(Root, recursive: true);
     }
-
-    private static bool IsClearedProductVariable(string name) =>
-        name.StartsWith(productPrefix, StringComparison.Ordinal)
-        && !allowedSwitches.Contains(name, StringComparer.Ordinal);
 
     private void Set(string name, string? value) {
         original.TryAdd(name, Environment.GetEnvironmentVariable(name));

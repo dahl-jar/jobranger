@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parseDeepLink, savePendingDeepLink, takePendingDeepLink } from '@/helpers/adDeepLink'
-import { DATED_AD } from '@/contract/__tests__/goldenPayloads'
+import { DATED_AD } from './goldenPayloads'
 import { deepLinkPath } from '@/helpers/adPaths'
 
 const AD_PATH = '/app/ad'

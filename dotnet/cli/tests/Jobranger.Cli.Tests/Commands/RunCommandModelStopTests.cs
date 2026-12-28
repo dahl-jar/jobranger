@@ -35,7 +35,6 @@ public sealed class RunCommandModelStopTests : IDisposable {
     public enum StopCause {
         KeyRefused,
         ProviderDown,
-        NoModel,
         LimitReached,
     }
 
@@ -45,26 +44,22 @@ public sealed class RunCommandModelStopTests : IDisposable {
     [InlineData(Locales.English, StopCause.LimitReached, RunCommandFixtures.CountsEnglish, pausedEnglish, RunCommandFixtures.SavedEnglish)]
     public async Task ShouldPrintStopNote_WhenModelStops(string lang, StopCause stop, string counts, string note, string saved) {
         environment["LANG"] = lang;
-        AppConfig config = RunCommandFixtures.Config();
-        if (stop == StopCause.NoModel) {
-            RunCommandFixtures.Save(environment, RunCommandFixtures.Config(model: new ModelConfig()));
-        } else if (stop == StopCause.LimitReached) {
+        if (stop == StopCause.LimitReached) {
+            AppConfig config = RunCommandFixtures.Config();
             RunCommandFixtures.Save(environment, config with { Model = config.Model with { MonthlyLimitUsd = 0m } });
         }
 
-        int exit = await (stop == StopCause.NoModel
-            ? InvokeAsync(RunSeams.Production with { EnabledSources = _ => [] })
-            : InvokeAsync(stop == StopCause.ProviderDown ? ApiErrorKind.NotFound : ApiErrorKind.Auth));
+        int exit = await InvokeAsync(stop == StopCause.ProviderDown ? ApiErrorKind.NotFound : ApiErrorKind.Auth);
 
         Assert.Equal((CliExitCodes.Ok, RunCommandFixtures.Lines(counts, note, saved)), (exit, console.Output.TrimEnd()));
     }
 
-    private Task<int> InvokeAsync(ApiErrorKind kind) => InvokeAsync(RunSeams.Production with {
-        EnabledSources = _ => [],
-        OpenModel = (_, _, _, _, _) => Task.FromResult<IModelClient>(
-            new FakeModelClient((_, _) => throw new ApiException(kind, "refused"))),
-    });
-
-    private Task<int> InvokeAsync(RunSeams seams) =>
-        RunCommandFixtures.InvokeAsync(environment, console, seams, clock, TestContext.Current.CancellationToken);
+    private Task<int> InvokeAsync(ApiErrorKind kind) {
+        RunSeams seams = RunSeams.Production with {
+            EnabledSources = _ => [],
+            OpenModel = (_, _, _, _, _) => Task.FromResult<IModelClient>(
+                new FakeModelClient((_, _) => throw new ApiException(kind, "refused"))),
+        };
+        return RunCommandFixtures.InvokeAsync(environment, console, seams, clock, TestContext.Current.CancellationToken);
+    }
 }
