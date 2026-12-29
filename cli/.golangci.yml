@@ -51,6 +51,16 @@ linters:
           - gosec
         text: G302
         source: 'return os\.Chmod\(dir, folderMode\)'
+      - path: ^internal/relay-link/relay_upgrade\.go$
+        linters:
+          - gosec
+        text: G505
+        source: '^\s*"crypto/sha1"\s*$'
+      - path: ^internal/relay-link/relay_upgrade\.go$
+        linters:
+          - gosec
+        text: G401
+        source: '^\s*digest := sha1\.Sum\(\[\]byte\(key \+ socketGUID\)\)\s*$'
       - path: _test\.go
         linters:
           - gosec

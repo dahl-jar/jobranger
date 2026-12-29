@@ -18,5 +18,7 @@ mutants/
 StrykerOutput/
 /cli/cover.out
 /cli/jobranger
+/cli/**/*.o
+/cli/**/*.a
 go.work
 go.work.sum
