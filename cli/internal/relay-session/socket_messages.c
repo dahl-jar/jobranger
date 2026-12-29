@@ -14,21 +14,20 @@ enum {
     CLOSE = 8,
     PING = 9,
     PONG = 10,
-    MASK_BIT = 0x80,
-    MASK_BYTES = 4,
-    SHORT_HEADER = 2,
-    MEDIUM_HEADER = 4,
-    MEDIUM_MARK = 126,
-    LONG_MARK = 127,
+    MASK_BIT = 0x80
+};
+
+enum { MASK_BYTES = 4, SHORT_HEADER = 2, MEDIUM_HEADER = 4, MEDIUM_MARK = 126, LONG_MARK = 127 };
+
+enum {
     NORMAL_CLOSE = 1000,
     PROTOCOL_ERROR = 1002,
     UNSUPPORTED_DATA = 1003,
     INVALID_TEXT = 1007,
-    OCTET_BITS = 8,
-    STATUS_BYTES = 2,
-    CONTINUATION_LOW = 0x80,
-    CONTINUATION_HIGH = 0xbf
+    STATUS_BYTES = 2
 };
+
+enum { CONTINUATION_LOW = 0x80, CONTINUATION_HIGH = 0xbf };
 
 static size_t header_size(uint8_t marker) {
     if (marker < MEDIUM_MARK)
@@ -88,7 +87,7 @@ static bool is_valid_start(const struct socket_reader *reader, struct socket_chu
 static uint64_t read_number(const uint8_t *bytes, size_t length) {
     uint64_t value = 0;
     for (size_t i = 0; i < length; i++)
-        value = (value << (unsigned)OCTET_BITS) | bytes[i];
+        value = (value << 8U) | bytes[i];
     return value;
 }
 
@@ -280,7 +279,7 @@ static size_t write_header(uint8_t *output, const uint8_t opcode, size_t length,
     output[1] = (uint8_t)((unsigned)MASK_BIT | marker);
     for (size_t i = width; i > SHORT_HEADER; i--) {
         output[i - 1] = (uint8_t)length;
-        length >>= (unsigned)OCTET_BITS;
+        length >>= 8U;
     }
     memcpy(output + width, key, MASK_BYTES);
     return width + MASK_BYTES;

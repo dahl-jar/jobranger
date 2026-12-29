@@ -23,7 +23,7 @@ type Event struct {
 	Err        error
 }
 
-const eventCapacity = 32
+const eventCapacity = 512
 
 func (connection *Connection) drain() bool {
 	taken := false

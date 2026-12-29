@@ -111,6 +111,7 @@ func requireOpeningSuccess(t *testing.T, address string, ping <-chan struct{}) {
 		t.Fatal(ctx.Err())
 	}
 	requireSuccess(t, connection.Close())
+	requireOpeningEnd(t, connection, nil)
 }
 
 func TestShouldAcceptMixedCase(t *testing.T) {
@@ -312,4 +313,26 @@ func TestShouldHideToken(t *testing.T) {
 			requireOpeningFailure(t, connection, err, "relay upgrade failed", 0)
 		})
 	}
+}
+
+func TestShouldCloseRefusedUpgrade(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		closed := make(chan error, 1)
+		address := pipePeer(t, func(peer net.Conn) error {
+			if _, err := openingRequest(peer); err != nil {
+				return err
+			}
+			if _, err := peer.Write([]byte("HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\n\r\n")); err != nil {
+				return err
+			}
+			closed <- openingEOF(peer)
+			return nil
+		})
+
+		start := time.Now()
+		connection, err := relaylink.Open(t.Context(), address, openingToken)
+
+		requireOpeningFailure(t, connection, err, "relay upgrade failed", 0)
+		requireSuccess(t, openingAt(t, closed, start, 0))
+	})
 }

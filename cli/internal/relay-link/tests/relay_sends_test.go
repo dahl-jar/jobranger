@@ -170,6 +170,13 @@ func TestShouldKeepOversizeSendOffWire(t *testing.T) {
 			peer.t.Fatalf("oversize: %v, want size sentinel", err)
 		}
 
+		ctx, cancel := context.WithTimeout(peer.t.Context(), peerLimit)
+		defer cancel()
+		err = peer.Send(ctx, []byte{0xff})
+		if !errors.Is(err, relaylink.ErrInvalidText) || err.Error() != "relay message is not valid UTF-8" {
+			peer.t.Fatalf("invalid text: %v, want UTF-8 sentinel", err)
+		}
+
 		peer.successfulSend("1")
 		peer.at(0)
 		peer.end()

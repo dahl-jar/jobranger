@@ -3,6 +3,7 @@ package relaylink
 import (
 	"context"
 	"time"
+	"unicode/utf8"
 
 	relaysession "github.com/dahl-jar/jobranger/cli/internal/relay-session"
 )
@@ -44,6 +45,9 @@ func (connection *Connection) admit(ctx, attempt context.Context, envelope []byt
 	}
 	if len(envelope) > relaysession.MessageBytes {
 		return nil, nil, ErrMessageTooLarge
+	}
+	if !utf8.Valid(envelope) {
+		return nil, nil, ErrInvalidText
 	}
 	if connection.waiter != nil {
 		return nil, connection.admission, nil

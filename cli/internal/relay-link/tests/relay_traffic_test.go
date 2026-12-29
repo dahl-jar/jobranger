@@ -2,8 +2,10 @@ package relaylinktests
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
+	"net/http/httptrace"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -301,4 +303,46 @@ func TestShouldNameBrokenInput(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestShouldAcceptResetAfterClose(t *testing.T) {
+	ping := make(chan struct{})
+	address := servePeer(t, switchingProtocols, func(peer net.Conn) error {
+		if err := answerHandshake(peer, "{}"); err != nil {
+			return err
+		}
+		if err := expectOpeningFrame(peer, 0x81, hubPing); err != nil {
+			return err
+		}
+		close(ping)
+		if err := expectOpeningFrame(peer, 0x88, normalClose); err != nil {
+			return err
+		}
+		raw := peer.(*tls.Conn).NetConn().(*net.TCPConn)
+		if err := raw.SetLinger(0); err != nil {
+			return err
+		}
+		return raw.Close()
+	})
+	requireOpeningSuccess(t, address, ping)
+}
+
+func TestShouldAcceptFailedCloseWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var client net.Conn
+		trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) { client = info.Conn }}
+		connection := readyOpening(httptrace.WithClientTrace(t.Context(), trace), t, func(peer net.Conn) error {
+			if err := expectOpeningFrame(peer, 0x81, hubPing); err != nil {
+				return err
+			}
+			return openingEOF(peer)
+		})
+		requireSuccess(t, client.SetWriteDeadline(time.Now()))
+		start := time.Now()
+
+		result := startCallerClose(connection)
+
+		requireSuccess(t, openingAt(t, result, start, 0))
+		requireOpeningEnd(t, connection, nil)
+	})
 }

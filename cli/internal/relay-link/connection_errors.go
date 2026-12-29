@@ -21,7 +21,10 @@ type RefusedError struct{ Code string }
 
 func (failure *RefusedError) Error() string { return "relay refused send" }
 
-var ErrMessageTooLarge = errors.New("relay message exceeds 65536 bytes")
+var (
+	ErrMessageTooLarge = errors.New("relay message exceeds 65536 bytes")
+	ErrInvalidText     = errors.New("relay message is not valid UTF-8")
+)
 
 var refusalCode = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
 

@@ -36,7 +36,7 @@ func upgrade(ctx context.Context, relayURL string, token string) (*socket, error
 	if err != nil {
 		return nil, &UnavailableError{Reason: upgradeFailure}
 	}
-	response, err := http.DefaultTransport.RoundTrip(request)
+	response, err := upgradeTransport().RoundTrip(request)
 	if err != nil {
 		return nil, &UnavailableError{Reason: upgradeFailure}
 	}
@@ -56,6 +56,16 @@ func upgrade(ctx context.Context, relayURL string, token string) (*socket, error
 		return nil, &UnavailableError{Reason: upgradeFailure}
 	}
 	return stream, nil
+}
+
+func upgradeTransport() http.RoundTripper {
+	transport := http.DefaultTransport
+	if defaults, ok := transport.(*http.Transport); ok {
+		clone := defaults.Clone()
+		clone.DisableKeepAlives = true
+		return clone
+	}
+	return transport
 }
 
 func discardResponse(response *http.Response) {

@@ -1,8 +1,6 @@
 package relaylink
 
 import (
-	"errors"
-	"io"
 	"time"
 
 	relaysession "github.com/dahl-jar/jobranger/cli/internal/relay-session"
@@ -28,23 +26,25 @@ func (connection *Connection) readMessages() {
 		default:
 		}
 		if err != nil {
-			connection.readFailure(err)
+			connection.readFailure()
 			return
 		}
 	}
 }
 
-func (connection *Connection) readFailure(err error) {
+func (connection *Connection) readFailure() {
 	connection.mutex.Lock()
 	defer connection.mutex.Unlock()
-	if !connection.usable(false) {
-		return
+	if connection.usable(false) {
+		connection.stop(connection.socketFailure())
 	}
-	if connection.closing && errors.Is(err, io.EOF) {
-		connection.stop(nil)
-		return
+}
+
+func (connection *Connection) socketFailure() error {
+	if connection.closing {
+		return nil
 	}
-	connection.stop(unavailable(disconnectedReason))
+	return unavailable(disconnectedReason)
 }
 
 func (connection *Connection) consume(input []byte) int {
@@ -78,7 +78,7 @@ func (connection *Connection) writeMessages() {
 		written, err := connection.socket.body.Write(output[:size])
 		if err != nil || written != size {
 			connection.mutex.Lock()
-			connection.stop(unavailable(disconnectedReason))
+			connection.stop(connection.socketFailure())
 			connection.mutex.Unlock()
 			return
 		}

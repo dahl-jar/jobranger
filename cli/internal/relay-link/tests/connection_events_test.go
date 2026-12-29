@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	queueLimit    = 512
 	pairedID      = "AAECAwQFBgcICQoLDA0ODw"
 	emptySessions = `{"type":1,"target":"SessionsClosed","arguments":[{"sids":[]}]}` + "\x1e"
 	replacedEvent = `{"type":1,"target":"Replaced","arguments":[]}` + "\x1e"
@@ -37,47 +38,58 @@ func TestShouldFilterSessionIDs(t *testing.T) {
 	})
 }
 
-func (peer trafficPeer) fillEvents() {
+func (peer trafficPeer) fillEvents(count int) {
 	peer.t.Helper()
 	var records strings.Builder
-	for i := range 32 {
+	for i := range count {
 		records.WriteString(receiveRecord(strconv.Itoa(i)))
 	}
 	peer.frame(0x81, records.String())
 }
 
-func (peer trafficPeer) readEvents() {
+func (peer trafficPeer) readEvents(count int) {
 	peer.t.Helper()
-	for i := range 32 {
+	for i := range count {
 		peer.received(strconv.Itoa(i))
 	}
 }
 
+func TestShouldDeliverBurstInOrder(t *testing.T) {
+	withTraffic(t, func(peer trafficPeer) {
+		const burst = 280
+
+		peer.fillEvents(burst)
+
+		peer.readEvents(burst)
+		peer.end()
+	})
+}
+
 func TestShouldIgnoreEmptyListAtCapacity(t *testing.T) {
 	withTraffic(t, func(peer trafficPeer) {
-		peer.fillEvents()
+		peer.fillEvents(queueLimit)
 
 		peer.frame(0x81, emptySessions)
 		peer.ping()
 
-		peer.readEvents()
+		peer.readEvents(queueLimit)
 		peer.end()
 	})
 }
 
 func TestShouldBoundUnreadEvents(t *testing.T) {
 	for _, tc := range []struct{ name, record string }{
-		{"receive", receiveRecord("32")},
+		{"receive", receiveRecord(strconv.Itoa(queueLimit))},
 		{"replaced", replacedEvent},
 	} {
 		t.Run("should disconnect on "+tc.name+" at capacity", func(t *testing.T) {
 			withTraffic(t, func(peer trafficPeer) {
-				peer.fillEvents()
+				peer.fillEvents(queueLimit)
 
 				peer.frame(0x81, tc.record)
 
 				requireSuccess(peer.t, openingEOF(peer.wire))
-				peer.readEvents()
+				peer.readEvents(queueLimit)
 				if tc.name == "replaced" {
 					trafficEvent(peer.t, peer.Connection, relaylink.Replaced)
 				}

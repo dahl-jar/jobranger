@@ -123,7 +123,11 @@ link() {
   local executable=$1
   shift
   outputs+=("$executable")
-  "$clang" "${warnings[@]}" "${sanitizers[@]}" "$@" -o "$executable" || require_llvm "$clang"
+  "$clang" "${warnings[@]}" "${sanitizers[@]}" "$@" -o "$executable" || {
+    printf "Cannot link %s\n" "${executable##*/}" >&2
+    echo "If a sanitizer or fuzzer library is missing, install compiler-rt with libFuzzer." >&2
+    exit 1
+  }
 }
 
 compile_sources() {
