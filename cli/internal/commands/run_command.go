@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log"
 	"syscall"
 	"time"
 
@@ -27,6 +28,7 @@ const (
 )
 
 func Run(ctx context.Context, arguments []string, environment Environment) int {
+	log.SetOutput(io.Discard)
 	if ctx.Err() != nil {
 		return failed
 	}

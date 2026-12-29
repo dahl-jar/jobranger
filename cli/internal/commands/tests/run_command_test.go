@@ -1,10 +1,12 @@
 package commandstests
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -334,6 +336,22 @@ func TestShouldStopBeforeLookup(t *testing.T) {
 	}
 	wantResult(t, environment, status, 1, "", "")
 	wantLogs(t, root)
+}
+
+func TestShouldSilenceLibraryLogs(t *testing.T) {
+	output := new(bytes.Buffer)
+	original := log.Writer()
+	log.SetOutput(output)
+	t.Cleanup(func() { log.SetOutput(original) })
+	environment, _ := setup(t, "en")
+
+	status := commands.Run(t.Context(), []string{"--help"}, environment)
+	log.Print("library message")
+
+	wantResult(t, environment, status, 0, englishRoot, "")
+	if output.Len() != 0 {
+		t.Errorf("library log = %q, want empty", output)
+	}
 }
 
 func TestShouldUseLocaleWithoutHome(t *testing.T) {

@@ -9,11 +9,38 @@ Each app has a README.md with its build and test commands:
 - [gateway](gateway/README.md): the Cloudflare Worker in front of the relay
 - [messages](messages/README.md): the schemas, fixtures and codegen every app tests against. The C# messaging library is in `dotnet/messages`.
 
-The [Go CLI](cli/) is in development while releases ship the C# CLI. From `cli/`, run `go test -count=1 ./...` and `bash scripts/build-linux.sh`.
+The [Go CLI](cli/) is in development while releases ship the C# CLI.
 
 The root holds what more than one app uses: `.editorconfig`, `.gitattributes` and `.gitignore`. `dotnet/` holds cli, relay, the C# messaging library and their shared build files.
 
 The tests of each app run with the commands in its README. [messages](messages/README.md) has the commands that regenerate the message code and check it for drift.
+
+## Go CLI
+
+Tools:
+
+- Go 1.27.5 and a C compiler for cgo
+- macOS: Homebrew LLVM and Xcode command line tools
+- Linux: clang, clang-tidy, clang-format and compiler-rt with libFuzzer
+- .NET 10 SDK for the local relay test
+- Podman on macOS or Docker on Linux for the static build
+
+For the local relay test, build the relay from `dotnet/` first:
+
+```bash
+dotnet restore Jobranger.slnx --locked-mode
+dotnet build Jobranger.slnx -c Release --no-restore -warnaserror
+```
+
+From `cli/`, run:
+
+```bash
+bash scripts/test-c-code.sh
+go test -count=1 ./...
+bash scripts/build-linux.sh
+```
+
+Without the Release DLL, `TestShouldExchangeThroughLocalRelay` skips. Set `JOBRANGER_RELAY_REQUIRED=1` to fail on a missing DLL.
 
 ## .NET
 
