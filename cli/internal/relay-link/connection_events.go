@@ -33,7 +33,7 @@ func (connection *Connection) drain() bool {
 		case relaysession.None:
 			return taken
 		case relaysession.Ready:
-			wake(connection.ready)
+			close(connection.ready)
 		case relaysession.Received:
 			connection.publish(Event{Kind: Received, Envelope: event.Text})
 		case relaysession.SessionsClosed:

@@ -47,7 +47,7 @@ func Open(ctx context.Context, relayURL string, token string) (*Connection, erro
 	}
 	connection := &Connection{
 		socket: stream, session: session, admission: make(chan struct{}),
-		events: make(chan Event, eventCapacity+2), ready: make(chan struct{}, 1),
+		events: make(chan Event, eventCapacity+2), ready: make(chan struct{}),
 		wakeWriter: make(chan struct{}, 1), wakeSupervisor: make(chan struct{}, 1),
 		ended: make(chan struct{}), stopped: make(chan struct{}), joined: make(chan struct{}),
 	}
@@ -74,16 +74,25 @@ func (connection *Connection) awaitReady(ctx, attempt context.Context) (*Connect
 	case <-attempt.Done():
 	}
 	connection.mutex.Lock()
+	cause := openingCause(ctx, attempt, nil)
+	if cause == nil && connection.accepted() {
+		connection.mutex.Unlock()
+		return connection, nil
+	}
 	if connection.usable(false) {
-		cause := openingCause(ctx, attempt, nil)
-		if cause == nil {
-			connection.mutex.Unlock()
-			return connection, nil
-		}
 		connection.stop(cause)
 	}
 	connection.mutex.Unlock()
 	return nil, connection.join()
+}
+
+func (connection *Connection) accepted() bool {
+	select {
+	case <-connection.ready:
+		return true
+	default:
+		return false
+	}
 }
 
 func (connection *Connection) Events() <-chan Event { return connection.events }

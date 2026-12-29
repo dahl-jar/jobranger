@@ -1,6 +1,8 @@
 package relaylinktests
 
 import (
+	"io"
+	"net"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +14,7 @@ import (
 const (
 	pairedID      = "AAECAwQFBgcICQoLDA0ODw"
 	emptySessions = `{"type":1,"target":"SessionsClosed","arguments":[{"sids":[]}]}` + "\x1e"
+	replacedEvent = `{"type":1,"target":"Replaced","arguments":[]}` + "\x1e"
 )
 
 func TestShouldFilterSessionIDs(t *testing.T) {
@@ -65,7 +68,7 @@ func TestShouldIgnoreEmptyListAtCapacity(t *testing.T) {
 func TestShouldBoundUnreadEvents(t *testing.T) {
 	for _, tc := range []struct{ name, record string }{
 		{"receive", receiveRecord("32")},
-		{"replaced", `{"type":1,"target":"Replaced","arguments":[]}` + "\x1e"},
+		{"replaced", replacedEvent},
 	} {
 		t.Run("should disconnect on "+tc.name+" at capacity", func(t *testing.T) {
 			withTraffic(t, func(peer trafficPeer) {
@@ -85,4 +88,18 @@ func TestShouldBoundUnreadEvents(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestShouldReportReplacementDuringOpen(t *testing.T) {
+	address := handshakePeer(t, "{}\x1e"+replacedEvent+`{"type":7}`, func(peer net.Conn) error {
+		_, err := io.Copy(io.Discard, peer)
+		return err
+	})
+
+	connection, err := relaylink.Open(t.Context(), address, openingToken)
+
+	requireSuccess(t, err)
+	trafficEvent(t, connection, relaylink.Replaced)
+	wantTrafficError(t, trafficEvent(t, connection, relaylink.Disconnected).Err, "relay disconnected")
+	wantTrafficError(t, connection.Close(), "relay disconnected")
 }
