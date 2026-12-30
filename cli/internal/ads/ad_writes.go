@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/dahl-jar/jobranger/cli/internal/database"
+	jobroles "github.com/dahl-jar/jobranger/cli/internal/job-roles"
 )
 
 const (
-	expiredStatus      = "expired"
+	ExpiredStatus      = "expired"
 	bumpDescriptionSQL = "UPDATE ads SET description_attempts = description_attempts + 1 WHERE id = $id"
 	setDescriptionSQL  = "UPDATE ads SET description = $text, apply_url = COALESCE($apply_url, apply_url) WHERE id = $id"
 	setApplyStatusSQL  = "UPDATE ads SET apply_status = $status, apply_checked_at = $at WHERE id = $id"
@@ -87,7 +88,7 @@ func (store *Store) SetDescription(ctx context.Context, adID, text string, apply
 
 func (store *Store) SetApplyStatus(ctx context.Context, adID, status string, checkedAt time.Time) error {
 	query := setApplyStatusSQL
-	if status == expiredStatus {
+	if status == ExpiredStatus {
 		query = expireApplicationSQL
 	}
 	_, err := store.db.Exec(ctx, query, sql.Named("status", status), sql.Named("at", database.FormatTime(checkedAt)), sql.Named("id", adID))
@@ -127,7 +128,7 @@ func (store *Store) SetLabel(ctx context.Context, adID, label, version string) e
 }
 
 func (store *Store) ResetUnassessed(ctx context.Context, version string) error {
-	_, err := store.db.Exec(ctx, resetUnassessedAdsSQL, sql.Named("version", version), sql.Named("error_label", errorLabel))
+	_, err := store.db.Exec(ctx, resetUnassessedAdsSQL, sql.Named("version", version), sql.Named("error_label", jobroles.ErrorLabel))
 	if err != nil {
 		return fmt.Errorf("reset unassessed ads: %w", err)
 	}

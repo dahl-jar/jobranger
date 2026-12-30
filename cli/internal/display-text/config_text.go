@@ -48,6 +48,12 @@ var reasons = [...]struct{ english, norwegian string }{
 	config.DuplicateKey:     {"appears more than once", "står mer enn én gang"},
 	config.NotUTF8:          {"is not UTF-8 text", "er ikke UTF-8-tekst"},
 	config.Unreadable:       {"could not be read", "kunne ikke leses"},
+	config.NotEvidenceID:    {"is not an id of 2 to 40 lowercase letters, digits or _ that starts with a letter", "er ikke en id på 2 til 40 små bokstaver, sifre eller _ som starter med en bokstav"},
+	config.NotMonth:         {"is not a month in YYYY-MM form", "er ikke en måned på formen ÅÅÅÅ-MM"},
+	config.BelowZero:        {"is below 0", "er under 0"},
+	config.NotDocID:         {"is not a document id: doc_ and then 1 to 36 lowercase letters, digits or _", "er ikke en dokument-id: doc_ og så 1 til 36 små bokstaver, sifre eller _"},
+	config.ReservedID:       {"is reserved for context ids: about_me and doc_ ids", "er reservert for kontekst-id-er: about_me og doc_-id-er"},
+	config.NotDate:          {"is not a date in YYYY-MM-DD form", "er ikke en dato på formen ÅÅÅÅ-MM-DD"},
 }
 
 func (texts Settings) Problem(problem config.Problem) string {
@@ -75,12 +81,27 @@ func (texts Settings) Problem(problem config.Problem) string {
 		config.NotSender,
 		config.AddressMissing,
 		config.SMTPURLMissing,
-		config.AliasUsed,
 		config.DuplicateKey,
 		config.NotUTF8,
+		config.NotEvidenceID,
+		config.NotMonth,
+		config.BelowZero,
+		config.NotDocID,
+		config.ReservedID,
+		config.NotDate,
 		config.Unreadable:
 		reason := reasons[problem.Kind]
 		return message(reason.english, reason.norwegian)
+	case config.AliasUsed:
+		reason := reasons[problem.Kind]
+		if problem.Line == 0 {
+			return message(reason.english, reason.norwegian)
+		}
+		return message(reason.english+" (line ", reason.norwegian+" (linje ") + strconv.Itoa(problem.Line) + ")"
+	case config.TooLong:
+		return message("is longer than "+problem.Limit+" characters", "er lengre enn "+problem.Limit+" tegn")
+	case config.TooMany:
+		return message("has more than "+problem.Limit+" entries", "har mer enn "+problem.Limit+" oppføringer")
 	case config.NotChoice:
 		return message("is not one of: ", "er ikke en av: ") + strings.Join(problem.Allowed, ", ")
 	case config.NotYAML:

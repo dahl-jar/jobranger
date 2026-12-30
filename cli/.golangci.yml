@@ -44,6 +44,10 @@ linters:
         linters:
           - gosec
         text: G304
+      - path: ^internal/profile/guidance_file\.go$
+        linters:
+          - gosec
+        text: G304
       - path: ^internal/private-files/[^/]+\.go$
         linters:
           - gosec

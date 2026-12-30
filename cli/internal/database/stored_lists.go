@@ -7,31 +7,18 @@ import (
 	"errors"
 	"io"
 	"strings"
+
+	jsonvalues "github.com/dahl-jar/jobranger/cli/internal/json-values"
 )
 
 const maxListDepth = 64
 
 func FormatList(items []string) string {
-	return writeList(items, ", ")
+	return string(jsonvalues.AppendStrings(nil, items, ", "))
 }
 
 func QueryList(items []string) string {
-	return writeList(items, ",")
-}
-
-func writeList(items []string, separator string) string {
-	buffer := []byte{'['}
-	for i, item := range items {
-		if i > 0 {
-			buffer = append(buffer, separator...)
-		}
-		var err error
-		buffer, err = jsontext.AppendQuote(buffer, item)
-		if err != nil {
-			panic(err)
-		}
-	}
-	return string(append(buffer, ']'))
+	return string(jsonvalues.AppendStrings(nil, items, ","))
 }
 
 func ParseList(text sql.NullString) []string {

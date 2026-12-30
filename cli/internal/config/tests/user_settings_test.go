@@ -90,7 +90,7 @@ func TestShouldPreserveProblemOrder(t *testing.T) {
 	wantProblems(t, err,
 		config.Problem{Location: "other", Kind: config.UnknownKey},
 		config.Problem{Location: "targets.limits.levels.0", Kind: config.NotText},
-		config.Problem{Location: "targets.limits.levels.0", Kind: config.NotChoice, Allowed: []string{"junior", "mid", "senior", "lead", "none"}},
+		config.Problem{Location: "targets.limits.levels.1", Kind: config.NotChoice, Allowed: []string{"junior", "mid", "senior", "lead", "none"}},
 		config.Problem{Location: "targets.places", Kind: config.NotList},
 		config.Problem{Location: "notify.email.sender", Kind: config.NotSender},
 		config.Problem{Location: "notify.email", Kind: config.AddressMissing},
@@ -291,8 +291,8 @@ func TestShouldAcceptInternationalMailHosts(t *testing.T) {
 func TestShouldRejectInvalidMailHosts(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, address, smtp string }{
-		{"should reject underscore and zero port", "a@bad_host", "smtp://host:0"},
-		{"should reject long s in SMTP scheme", "a@bad_host", "ſmtp://host"},
+		{"should report both invalid mail settings", "a@bad_host", "smtp://host:0"},
+		{"should reject long s in smtp scheme", "a@bad_host", "ſmtp://host"},
 		{"should reject outer hyphens", "a@ab--.test", "smtp://-ab.test"},
 		{"should reject hyphens beside wide dots", "a@bücher-\u3002no", "smtp://blå\u3002-é.no"},
 		{"should reject empty labels", "a@a..test", "smtp://a..test"},

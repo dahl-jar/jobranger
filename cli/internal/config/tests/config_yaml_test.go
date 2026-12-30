@@ -21,6 +21,9 @@ func TestShouldKeepFirstLanguage(t *testing.T) {
 	for _, tc := range []struct{ name, text, want string }{
 		{"should prefer first language despite field errors", "language: nb\nlanguage: en\nmodel: {provider: other}", "nb"},
 		{"should read language below YAML version", "%YAML 1.2\n---\nlanguage: nb", "nb"},
+		{"should read language after NEL", "note: a\u0085b\nlanguage: nb", "nb"},
+		{"should read language after LS", "note: a\u2028b\nlanguage: nb", "nb"},
+		{"should read language after PS", "note: a\u2029b\nlanguage: nb", "nb"},
 		{"should ignore missing file", "", ""},
 		{"should ignore unsupported language", "language: fr\nlanguage: en", ""},
 		{"should ignore malformed document", "language: en\nx: [", ""},
@@ -59,7 +62,7 @@ func wantProblems(t *testing.T, err error, want ...config.Problem) {
 		t.Fatalf("Parse error = %v, want invalid settings", err)
 	}
 	if !slices.EqualFunc(invalid.Problems, want, func(got, expected config.Problem) bool {
-		return got.Kind == expected.Kind && got.Line == expected.Line && got.Location == expected.Location && slices.Equal(got.Allowed, expected.Allowed)
+		return got.Limit == expected.Limit && got.Kind == expected.Kind && got.Line == expected.Line && got.Location == expected.Location && slices.Equal(got.Allowed, expected.Allowed)
 	}) {
 		t.Errorf("Parse problems = %#v, want %#v", invalid.Problems, want)
 	}
@@ -100,6 +103,7 @@ func TestShouldAcceptYAMLVersion(t *testing.T) {
 func TestShouldKeepPrintableText(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, path, want string }{
+		{"should preserve printable boundaries", "~\u00a0\ufffd\U00010000", "~\u00a0\ufffd\U00010000"},
 		{"should keep quoted tab", "'a\tb'", "a\tb"},
 		{"should keep supplementary character", "a\U0001F600", "a\U0001F600"},
 	} {
@@ -146,5 +150,106 @@ func TestShouldStopAtFatalProblem(t *testing.T) {
 
 			wantProblems(t, err, tc.problem)
 		})
+	}
+}
+
+func TestShouldReportFileFaults(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), profileName)
+
+	reader, err := config.OpenFile(path)
+
+	if reader != nil || !errors.Is(err, config.ErrMissing) {
+		t.Errorf("missing profile = %v, %v, want nil, ErrMissing", reader, err)
+	}
+}
+
+func TestShouldLocateInvalidProfiles(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, text string
+		problem    config.Problem
+	}{
+		{"should report an alias for *missing", "y: yes\nx: *missing", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+		{"should report an alias for *bold* text", "y: yes\nx: *bold* text", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+		{"should report an alias for *bold*", "y: yes\nx: *bold*", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+		{"should report an alias for [a, *b c]", "y: yes\nx: [a, *b c]", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+		{"should report an alias for *a: b", "y: yes\nx: *a: b", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+		{"should reject summary: Java *foo: bar", "y: yes\nsummary: Java *foo: bar", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+		{"should reject x: 'a' *foo: b", "y: yes\nx: 'a' *foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+		{"should reject x: a, *foo: b", "y: yes\nx: a, *foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+		{"should reject x: a [*foo: b", "y: yes\nx: a [*foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+		{"should report an alias for x: *foo : b", "y: yes\nx: *foo : b", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+		{"should report an alias for x: *æ", "y: yes\nx: *æ", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+		{"should reject *", "y: yes\nx: *", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+		{"should reject * x", "y: yes\nx: * x", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+		{"should reject empty document", "", config.Problem{Location: profileName, Kind: config.NotSection}},
+		{"should reject root list", "[]", config.Problem{Location: profileName, Kind: config.NotSection}},
+		{"should report duplicate before unknown key", "x: a\nx: b", config.Problem{Location: "x", Kind: config.DuplicateKey}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			path := profilePath(t, tc.text)
+
+			got, err := config.OpenFile(path)
+
+			if got != nil {
+				t.Errorf("section = %v, want nil", got)
+			}
+			wantProblems(t, err, tc.problem)
+		})
+	}
+}
+
+var flowItems = []string{"@angular/core", "%a", "|x", ">x", "\x60x"}
+
+func TestShouldRejectFlowItems(t *testing.T) {
+	t.Parallel()
+	for _, item := range flowItems {
+		t.Run("should reject unquoted "+item, func(t *testing.T) {
+			t.Parallel()
+			path := profilePath(t, "x: ["+item+"]")
+
+			_, err := config.OpenFile(path, "x")
+
+			wantProblems(t, err, config.Problem{Location: profileName, Kind: config.NotYAML, Line: 1})
+		})
+	}
+}
+
+func TestShouldAcceptFlowItems(t *testing.T) {
+	t.Parallel()
+	for _, item := range flowItems {
+		t.Run("should accept quoted "+item, func(t *testing.T) {
+			t.Parallel()
+			reader := openProfile(t, "x: [\""+item+"\"]", "x")
+
+			got := reader.StrictTexts("x")
+
+			if !slices.Equal(got, []string{item}) {
+				t.Errorf("StrictTexts(x) = %q, want [%q]", got, item)
+			}
+
+			err := reader.Err()
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestShouldAcceptTrailingTab(t *testing.T) {
+	t.Parallel()
+	reader := openProfile(t, "x: value\t", "x")
+
+	got := reader.Text("x")
+
+	if got == nil || *got != "value" {
+		t.Errorf("Text(x) = %v, want value", got)
+	}
+
+	err := reader.Err()
+	if err != nil {
+		t.Fatal(err)
 	}
 }
