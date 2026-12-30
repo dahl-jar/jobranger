@@ -57,6 +57,9 @@ func TestShouldIgnoreRelativeXDGPaths(t *testing.T) {
 	if path := got.ConfigFile(); path != "/home/./test/.config/jobranger/config.yaml" {
 		t.Errorf("ConfigFile() = %q, want settings under .config", path)
 	}
+	if path := got.DatabaseFile(); path != "/shared/../data/jobranger/jobranger.db" {
+		t.Errorf("DatabaseFile() = %q, want database under XDG data folder", path)
+	}
 	if path := got.LogDir(); path != "/home/./test/.local/state/jobranger/logs" {
 		t.Errorf("LogDir() = %q, want logs under .local/state", path)
 	}

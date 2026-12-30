@@ -20,10 +20,11 @@ func TestShouldAppendWarningsToLocalDay(t *testing.T) {
 		code          logs.Failure
 		text          string
 		before, after os.FileMode
+		fileBefore    os.FileMode
 	}{
-		{"UTC", 0, 23, `2026-12-28T23:59:59\u002B00:00`, logs.ConfigMissing, "config_missing", 0o755, 0o700},
-		{"east", 19800, 0, `2026-12-28T00:59:59\u002B05:30`, logs.ConfigInvalid, "config_invalid", 0o300, 0o300},
-		{"west", -14400, 23, "2026-12-28T23:59:59-04:00", logs.OutputFailed, "output_failed", 0o700, 0o700},
+		{"UTC", 0, 23, `2026-12-28T23:59:59\u002B00:00`, logs.ConfigMissing, "config_missing", 0o755, 0o700, 0o644},
+		{"east", 19800, 0, `2026-12-28T00:59:59\u002B05:30`, logs.ConfigInvalid, "config_invalid", 0o300, 0o300, 0o644},
+		{"west", -14400, 23, "2026-12-28T23:59:59-04:00", logs.OutputFailed, "output_failed", 0o700, 0o700, 0o700},
 	} {
 		t.Run("should append "+tc.text+" in "+tc.zone, func(t *testing.T) {
 			t.Parallel()
@@ -31,7 +32,7 @@ func TestShouldAppendWarningsToLocalDay(t *testing.T) {
 			path := putDay(t, dir, today, previousLine)
 			t.Cleanup(func() { setMode(t, dir, 0o700) })
 			setMode(t, dir, tc.before)
-			setMode(t, path, 0o644)
+			setMode(t, path, tc.fileBefore)
 			now := time.Date(2026, 12, 28, tc.hour, 59, 59, 999999999, time.FixedZone(tc.zone, tc.offset))
 			writer := logs.New(dir, func() time.Time { return now })
 			want := previousLine + `{"ts":"` + tc.timestamp + `","level":"warning","logger":"commands.configShow","event":"settings.read_failed","run_id":null,"failure":"` + tc.text + `"}` + "\n"

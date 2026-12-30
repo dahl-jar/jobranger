@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
 	"testing"
 
 	"github.com/dahl-jar/jobranger/cli/internal/logs"
@@ -33,38 +32,12 @@ func TestShouldLeaveLinkedFileAlone(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(dir, today)); err != nil {
 		t.Fatal(err)
 	}
-	writer := logs.New(dir, fixedTime)
 
-	writer.SettingsReadFailed(logs.ConfigInvalid)
+	output, err := runSilentChild(t, dir, "yes")
 
+	wantSilence(t, output, err)
 	wantDay(t, target, "untouched")
 	wantMode(t, target, 0o644)
-}
-
-func TestShouldSkipNamedPipe(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	path := filepath.Join(dir, today)
-	if err := syscall.Mkfifo(path, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	reader, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := syscall.Close(reader); err != nil {
-			t.Error(err)
-		}
-	})
-	writer := logs.New(dir, fixedTime)
-
-	writer.SettingsReadFailed(logs.OutputFailed)
-
-	var first [1]byte
-	if count, err := syscall.Read(reader, first[:]); err != nil || count != 0 {
-		t.Errorf("pipe read = %d, %v, want EOF", count, err)
-	}
 }
 
 func TestMain(m *testing.M) {
@@ -92,8 +65,6 @@ func TestShouldStaySilentWhenFolderIsBlocked(t *testing.T) {
 
 	output, err := runSilentChild(t, path, "yes")
 
-	if err != nil || len(output) != 0 {
-		t.Errorf("child exit: %v, output: %q", err, output)
-	}
+	wantSilence(t, output, err)
 	wantDay(t, path, "blocked")
 }

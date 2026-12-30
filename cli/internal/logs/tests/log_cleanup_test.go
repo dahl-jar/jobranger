@@ -98,9 +98,7 @@ func TestShouldIgnoreFailedRemovals(t *testing.T) {
 
 	output, err := runSilentChild(t, dir, "no")
 
-	if err != nil || len(output) != 0 {
-		t.Errorf("child exit: %v, output: %q", err, output)
-	}
+	wantSilence(t, output, err)
 	wantDay(t, first, "first")
 	wantDay(t, second, "second")
 	wantDay(t, summary, previousLine)

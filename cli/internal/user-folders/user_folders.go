@@ -7,12 +7,13 @@ import (
 )
 
 const (
-	appName    = "jobranger"
-	configRoot = ".config"
-	dataRoot   = ".local/share"
-	stateRoot  = ".local/state"
-	configName = "config.yaml"
-	logName    = "logs"
+	appName      = "jobranger"
+	configRoot   = ".config"
+	dataRoot     = ".local/share"
+	stateRoot    = ".local/state"
+	configName   = "config.yaml"
+	databaseName = "jobranger.db"
+	logName      = "logs"
 )
 
 type Folders struct{ Home, ConfigDir, DataDir, StateDir string }
@@ -55,6 +56,10 @@ func childPath(dir, name string) string {
 
 func (locations Folders) ConfigFile() string {
 	return childPath(locations.ConfigDir, configName)
+}
+
+func (locations Folders) DatabaseFile() string {
+	return childPath(locations.DataDir, databaseName)
 }
 
 func (locations Folders) LogDir() string {
