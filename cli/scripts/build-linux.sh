@@ -74,6 +74,12 @@ CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-musl" \
   -o bin/jobranger ./cmd/jobranger
 file bin/jobranger | grep -E 'ELF 64-bit.*x86-64.*statically linked'
 
+go tool nm bin/jobranger > "$temporary/symbols"
+if ! grep -Eq ' T sqlite3_open_v2$' "$temporary/symbols"; then
+  echo 'missing sqlite3_open_v2 in bin/jobranger' >&2
+  exit 1
+fi
+
 image=$(tar -C bin -cf - jobranger | "$engine" import "${platform[@]}" -)
 "$engine" run --rm --platform linux/amd64 --network none "$image" /jobranger --version > "$temporary/actual"
 printf 'jobranger %s\n' "$version" > "$temporary/expected"

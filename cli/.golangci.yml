@@ -1,6 +1,8 @@
 version: "2"
 run:
   timeout: 5m
+  build-tags:
+    - sqlite_omit_load_extension
 linters:
   default: standard
   enable:
@@ -42,15 +44,16 @@ linters:
         linters:
           - gosec
         text: G304
-      - path: ^internal/logs/log_file\.go$
+      - path: ^internal/private-files/[^/]+\.go$
         linters:
           - gosec
         text: G304
-      - path: ^internal/logs/log_file\.go$
+        source: 'os\.OpenFile\('
+      - path: ^internal/private-files/[^/]+\.go$
         linters:
           - gosec
         text: G302
-        source: 'return os\.Chmod\(dir, folderMode\)'
+        source: 'os\.Chmod\(dir, folderMode\)'
       - path: ^internal/relay-link/relay_upgrade\.go$
         linters:
           - gosec

@@ -50,3 +50,10 @@ func setMode(t *testing.T, path string, mode os.FileMode) {
 		t.Fatal(err)
 	}
 }
+
+func wantSilence(t *testing.T, output []byte, err error) {
+	t.Helper()
+	if err != nil || len(output) != 0 {
+		t.Errorf("child exit: %v, output: %q", err, output)
+	}
+}

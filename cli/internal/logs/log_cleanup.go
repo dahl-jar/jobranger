@@ -24,7 +24,7 @@ func (writer *Writer) RemoveOldDays() {
 	}
 	if removed > 0 {
 		writer.write(&summary{
-			entry:    entry{Level: "info", Logger: pruneLogger, Event: "logs.pruned"},
+			Level: "info", Logger: pruneLogger, Event: "logs.pruned",
 			Removed:  removed,
 			KeepDays: keepDays,
 		})

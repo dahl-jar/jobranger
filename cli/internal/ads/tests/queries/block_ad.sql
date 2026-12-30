@@ -1,0 +1,5 @@
+CREATE TRIGGER block_ad BEFORE UPDATE ON ads
+WHEN OLD.id = 'finn:2'
+BEGIN
+  SELECT RAISE(ABORT, 'blocked ad');
+END;

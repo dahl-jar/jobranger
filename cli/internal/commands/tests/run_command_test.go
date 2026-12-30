@@ -406,3 +406,43 @@ func TestShouldPruneBeforeHelp(t *testing.T) {
 	}
 	wantLogs(t, root, record{Logger: "logs.removeOldDays", Event: "logs.pruned"})
 }
+
+func TestShouldUseLinkedHome(t *testing.T) {
+	t.Parallel()
+	environment, top := setup(t, "en")
+	other := top + "/other"
+	if err := os.MkdirAll(other+"/sub", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("other/sub", top+"/link"); err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]string{"HOME": top + "/link/..", "LC_ALL": "en"}
+	environment.Lookup = func(name string) (string, bool) {
+		value, ok := values[name]
+		return value, ok
+	}
+	const expired = "/.local/state/jobranger/logs/2026-12-13.jsonl"
+	for path, content := range map[string]string{
+		other + "/.config/jobranger/config.yaml": "language: nb\n",
+		other + expired:                          "old",
+		top + expired:                            "keep",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	status := commands.Run(t.Context(), []string{"--help"}, environment)
+
+	wantResult(t, environment, status, 0, norwegianRoot, "")
+	if _, err := os.Stat(other + expired); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("linked log stat = %v, want absent", err)
+	}
+	if content, err := os.ReadFile(top + expired); err != nil || string(content) != "keep" {
+		t.Errorf("outer log = %q, %v, want keep", content, err)
+	}
+}

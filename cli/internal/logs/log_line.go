@@ -53,7 +53,7 @@ func (writer *Writer) SettingsReadFailed(failure Failure) {
 	switch failure {
 	case ConfigMissing, ConfigInvalid, OutputFailed:
 		writer.write(&warning{
-			entry:   entry{Level: "warning", Logger: settingsLogger, Event: "settings.read_failed"},
+			Level: "warning", Logger: settingsLogger, Event: "settings.read_failed",
 			Failure: failure,
 		})
 	}

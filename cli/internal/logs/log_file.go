@@ -3,46 +3,24 @@ package logs
 import (
 	"os"
 	"path/filepath"
-	"syscall"
-)
 
-const (
-	folderMode  = 0o700
-	exposedBits = 0o077
-	fileMode    = 0o600
-	appendFlags = os.O_WRONLY | os.O_APPEND | os.O_CREATE | syscall.O_NOFOLLOW | syscall.O_NONBLOCK
+	privatefiles "github.com/dahl-jar/jobranger/cli/internal/private-files"
 )
-
-func prepareFolder(dir string) error {
-	if err := os.MkdirAll(dir, folderMode); err != nil {
-		return err
-	}
-	info, err := os.Stat(dir)
-	if err != nil {
-		return err
-	}
-	if info.Mode()&exposedBits != 0 {
-		return os.Chmod(dir, folderMode)
-	}
-	return nil
-}
 
 func appendLine(dir, name string, line []byte) {
-	if err := prepareFolder(dir); err != nil {
+	path := filepath.Join(dir, name)
+	if err := privatefiles.CreateParent(path, nil); err != nil {
 		return
 	}
-	file, err := os.OpenFile(filepath.Join(dir, name), appendFlags, fileMode)
+	file, err := privatefiles.OpenAppend(path, nil)
 	if err != nil {
 		return
 	}
 	defer closeQuietly(file)
-	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		return
-	}
-	if err := file.Chmod(fileMode); err != nil {
-		return
-	}
+	writeQuietly(file, line)
+}
+
+func writeQuietly(file *os.File, line []byte) {
 	_, _ = file.Write(line)
 }
 
