@@ -83,7 +83,7 @@ func nextLink(path, current string) (string, error) {
 }
 
 func replace(path string, content []byte) error {
-	dir := filepath.Dir(path)
+	dir := Parent(path)
 	file, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*"+tempSuffix)
 	if err != nil {
 		return err
@@ -112,7 +112,7 @@ func writeTemp(file *os.File, content []byte) error {
 }
 
 func RemoveLeftovers(path string) error {
-	dir := filepath.Dir(path)
+	dir := Parent(path)
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -126,7 +126,7 @@ func RemoveLeftovers(path string) error {
 		if !matched || entry.IsDir() || !strings.HasSuffix(rest, tempSuffix) {
 			continue
 		}
-		if err := unlinkTemp(filepath.Join(dir, entry.Name())); err != nil {
+		if err := unlinkTemp(dir + "/" + entry.Name()); err != nil {
 			return err
 		}
 	}

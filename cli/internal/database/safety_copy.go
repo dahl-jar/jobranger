@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 
 	"github.com/mattn/go-sqlite3"
 
@@ -176,5 +175,5 @@ func publishCopy(temporary, target string) (renamed bool, err error) {
 	if err := os.Rename(temporary, target); err != nil {
 		return false, err
 	}
-	return true, privatefiles.SyncFolder(filepath.Dir(target))
+	return true, privatefiles.SyncFolder(privatefiles.Parent(target))
 }

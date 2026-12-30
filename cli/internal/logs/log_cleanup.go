@@ -2,7 +2,6 @@ package logs
 
 import (
 	"os"
-	"path/filepath"
 	"syscall"
 	"time"
 )
@@ -36,7 +35,7 @@ func removeExpired(dir, name string, cutoff time.Time) bool {
 	if err != nil || date.Year() < 1 || !date.Before(cutoff) {
 		return false
 	}
-	path := filepath.Join(dir, name)
+	path := dir + "/" + name
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return false

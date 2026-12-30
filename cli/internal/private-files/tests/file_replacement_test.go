@@ -251,3 +251,19 @@ func TestShouldKeepNewBytesWhenFolderOpenFails(t *testing.T) {
 	wantContents(t, target, "new")
 	wantLink(t, path, "e/h")
 }
+
+func TestShouldWriteThroughLinkedParent(t *testing.T) {
+	t.Parallel()
+	dir, other := linkedFolders(t)
+	checkFile(t, os.Mkdir(filepath.Join(other, "sub"), 0o700))
+	checkFile(t, os.Symlink("../e/sub", filepath.Join(dir, "link")))
+
+	err := privatefiles.Write(dir+"/link/../private", []byte("new"), nil)
+
+	checkFile(t, err)
+	wantMode(t, other, 0o700)
+	wantMode(t, dir, 0o755)
+	wantContents(t, filepath.Join(other, "private"), "new")
+	wantEntries(t, dir, "link")
+	wantEntries(t, other, "private", "sub")
+}

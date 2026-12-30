@@ -6,14 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"path/filepath"
 	"sync"
+
+	"github.com/mattn/go-sqlite3"
 
 	privatefiles "github.com/dahl-jar/jobranger/cli/internal/private-files"
 )
 
 const (
-	connectionOptions = "mode=rw&_busy_timeout=5000&_foreign_keys=1&_synchronous=FULL&_txlock=immediate"
+	waitOption        = "_busy_timeout=5000"
+	readOptions       = "mode=ro&" + waitOption
+	connectionOptions = "mode=rw&" + waitOption + "&_foreign_keys=1&_synchronous=FULL&_txlock=immediate"
 	schemaCount       = "SELECT count(*) FROM sqlite_schema"
 )
 
@@ -32,6 +35,15 @@ func prepareFile(path string, report privatefiles.Report) error {
 	return privatefiles.CheckExisting(path, report)
 }
 
+func checkSideFiles(path string) error {
+	for _, suffix := range sideFiles {
+		if err := privatefiles.CheckIfPresent(path + suffix); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func Open(ctx context.Context, path string, report privatefiles.Report) (*Database, error) {
 	ctx = context.WithoutCancel(ctx)
 	if err := privatefiles.CreateParent(path, report); err != nil {
@@ -41,6 +53,12 @@ func Open(ctx context.Context, path string, report privatefiles.Report) (*Databa
 		return nil, err
 	}
 
+	if err := checkSideFiles(path); err != nil {
+		return nil, err
+	}
+	if err := checkVersion(ctx, path); err != nil {
+		return nil, err
+	}
 	connection, err := connect(ctx, path)
 	if err != nil {
 		return nil, fmt.Errorf("open database %s: %w", path, err)
@@ -54,12 +72,33 @@ func Open(ctx context.Context, path string, report privatefiles.Report) (*Databa
 	return &Database{connection: connection}, nil
 }
 
+func checkVersion(ctx context.Context, path string) error {
+	connection, err := openConnection(ctx, path, readOptions)
+	if err == nil {
+		_, err = version(ctx, connection)
+		if closeErr := connection.Close(); err == nil {
+			err = closeErr
+		}
+	}
+	if _, newer := errors.AsType[*TooNewError](err); newer || errors.Is(err, ErrVersionNotNumber) {
+		return err
+	}
+	if failure, ok := errors.AsType[sqlite3.Error](err); ok && (failure.Code == sqlite3.ErrBusy || failure.Code == sqlite3.ErrLocked) {
+		return fmt.Errorf("open database %s: %w", path, err)
+	}
+	return nil
+}
+
 func connect(ctx context.Context, path string) (*sql.DB, error) {
-	absolute, err := filepath.Abs(path)
+	return openConnection(ctx, path, connectionOptions)
+}
+
+func openConnection(ctx context.Context, path, options string) (*sql.DB, error) {
+	absolute, err := privatefiles.AbsolutePath(path)
 	if err != nil {
 		return nil, err
 	}
-	location := url.URL{Scheme: "file", Path: absolute, RawQuery: connectionOptions}
+	location := url.URL{Scheme: "file", Path: absolute, RawQuery: options}
 	connection, err := sql.Open("sqlite3", location.String())
 	if err != nil {
 		return nil, err

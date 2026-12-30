@@ -215,3 +215,38 @@ func TestShouldReturnReadErrorsWhenAdsAreMissing(t *testing.T) {
 		})
 	}
 }
+
+func TestShouldReadFlagsAsSQLiteIntegers(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		value any
+	}{
+		{"false", "false"},
+		{"true", "true"},
+		{"text one", "1"},
+		{"signed prefix", " -2x"},
+		{"text fraction", "0.5"},
+		{"fraction", 0.5},
+		{"above one", 1.5},
+		{"blob", []byte("1")},
+		{"zero", 0},
+		{"one", 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			store, db := newStore(t, readCutoff())
+			putAd(t, db, writeID, storedCutoff)
+			execute(t, db, "UPDATE ads SET requires_master=?1, is_programming_job=?1, republished=?1", tc.value)
+			var want bool
+			requireReadSuccess(t, db.QueryRow(t.Context(), "SELECT CAST(? AS INTEGER) != 0", tc.value).Scan(&want))
+
+			got, err := store.ByID(t.Context(), []string{writeID})
+			requireReadSuccess(t, err)
+			if len(got) != 1 || got[0].RequiresMaster != want || got[0].Republished != want || !reflect.DeepEqual(got[0].IsProgrammingJob, &want) {
+				t.Errorf("ByID = %+v, want one ad with all flags %t", got, want)
+			}
+		})
+	}
+}

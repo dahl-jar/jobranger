@@ -66,19 +66,31 @@ func TestShouldRefuseUnsafeDatabasePaths(t *testing.T) {
 			return os.Symlink(target, path)
 		}},
 		{"should refuse a named pipe", "not a regular file", func(path string) error { return syscall.Mkfifo(path, 0o600) }},
+		{"should refuse a folder", "not a regular file", func(path string) error { return os.Mkdir(path, 0o700) }},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			path := filepath.Join(t.TempDir(), "x.db")
-			checkDatabaseError(t, tc.create(path))
+		for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
+			t.Run(tc.name+suffix, func(t *testing.T) {
+				t.Parallel()
+				path := filepath.Join(t.TempDir(), "x.db")
+				var before []byte
+				if suffix != "" {
+					closeSeed(t, path, 5)
+					before = fileBytes(t, path)
+				}
+				blocker := path + suffix
+				checkDatabaseError(t, tc.create(blocker))
 
-			db, err := database.Open(t.Context(), path, nil)
+				db, err := database.Open(t.Context(), path, nil)
 
-			failure, ok := errors.AsType[*privatefiles.FileError](err)
-			if db != nil || !ok || failure.Path != path || failure.Reason != tc.reason {
-				t.Errorf("Open = %v, %v; want nil, %s at %s", db, err, tc.reason, path)
-			}
-		})
+				failure, ok := errors.AsType[*privatefiles.FileError](err)
+				if db != nil || !ok || failure.Path != blocker || failure.Reason != tc.reason {
+					t.Errorf("Open = %v, %v; want nil, %s at %s", db, err, tc.reason, blocker)
+				}
+				if suffix != "" && !slices.Equal(before, fileBytes(t, path)) {
+					t.Error("refusal changed the database")
+				}
+			})
+		}
 	}
 }
 
@@ -289,4 +301,85 @@ func TestShouldDiscardRowsOnIterationFailure(t *testing.T) {
 		t.Errorf("Collect = %#v, %v after %v; want nil, malformed JSON after [7]", values, err, scanned)
 	}
 	wantRow(t, db.QueryRow(t.Context(), "SELECT 9"), 9)
+}
+
+func copyCrashFiles(t *testing.T, source, suffix string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "crashed.db")
+	for _, ending := range []string{"", suffix} {
+		checkDatabaseError(t, os.WriteFile(path+ending, fileBytes(t, source+ending), 0o600))
+	}
+	return path
+}
+
+func TestShouldPreserveRefusedWAL(t *testing.T) {
+	t.Parallel()
+	for _, version := range []string{"6", "abc", "5"} {
+		t.Run("version "+version, func(t *testing.T) {
+			t.Parallel()
+			source := filepath.Join(t.TempDir(), "live.db")
+			writer := seedVersion(t, source, 5)
+			seedSQL(t, writer, "PRAGMA journal_mode=WAL")
+			seedSQL(t, writer, "UPDATE state SET value=?", version)
+			seedSQL(t, writer, createSample)
+			seedSQL(t, writer, insertSample)
+			path := copyCrashFiles(t, source, "-wal")
+
+			opened, err := database.Open(t.Context(), path, nil)
+
+			if version == "5" {
+				wantSuccessfulUpgrade(t, opened, err)
+				wantRow(t, opened.QueryRow(t.Context(), countSample), 1)
+				return
+			}
+			wantRejectedUpgrade(t, opened, err)
+			if version == "6" {
+				newer, ok := errors.AsType[*database.TooNewError](err)
+				if !ok || newer.Found != 6 || newer.Supported != 5 {
+					t.Errorf("expected version 6 refusal, got %v", err)
+				}
+			} else if !errors.Is(err, database.ErrVersionNotNumber) {
+				t.Errorf("expected nonnumeric version, got %v", err)
+			}
+			for _, suffix := range []string{"", "-wal"} {
+				if !slices.Equal(fileBytes(t, source+suffix), fileBytes(t, path+suffix)) {
+					t.Errorf("refusal changed %s", path+suffix)
+				}
+			}
+		})
+	}
+}
+
+func TestShouldRecoverInterruptedUpgradeSource(t *testing.T) {
+	t.Parallel()
+	source := filepath.Join(t.TempDir(), "live.db")
+	writer := seedVersion(t, source, 2)
+	seedSQL(t, writer, "PRAGMA cache_size=2")
+	seedSQL(t, writer, "BEGIN IMMEDIATE")
+	seedSQL(t, writer, "UPDATE state SET value=zeroblob(100000)")
+	path := copyCrashFiles(t, source, "-journal")
+
+	checkDatabaseError(t, openDatabase(t, path).Close())
+
+	wantVersion(t, path+backupSuffix, "2")
+	wantVersion(t, path, "5")
+}
+
+func TestShouldOpenThroughLinkedParent(t *testing.T) {
+	t.Parallel()
+	top := t.TempDir()
+	other := filepath.Join(top, "other")
+	empty := filepath.Join(top, "data.db")
+	checkDatabaseError(t, os.MkdirAll(filepath.Join(other, "sub"), 0o700))
+	checkDatabaseError(t, os.Chmod(other, 0o755))
+	checkDatabaseError(t, os.Symlink("other/sub", filepath.Join(top, "link")))
+	checkDatabaseError(t, os.WriteFile(empty, nil, 0o600))
+	checkDatabaseError(t, os.Chmod(empty, 0o644))
+
+	checkDatabaseError(t, openDatabase(t, top+"/link/../data.db").Close())
+
+	wantMode(t, other, 0o700)
+	wantMode(t, empty, 0o644)
+	wantValue(t, len(fileBytes(t, empty)), 0)
+	wantVersion(t, filepath.Join(other, "data.db"), "5")
 }

@@ -27,6 +27,17 @@ func CreateNew(path string) (created bool, err error) {
 	return true, nil
 }
 
+func CheckIfPresent(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return openError(path, err)
+	}
+	return requireRegular(path, info.Mode())
+}
+
 func CheckExisting(path string, report Report) error {
 	info, err := os.Lstat(path)
 	if err != nil {

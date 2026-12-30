@@ -2,6 +2,8 @@ package ads
 
 import (
 	"database/sql"
+	"fmt"
+	"strings"
 
 	"github.com/dahl-jar/jobranger/cli/internal/database"
 )
@@ -48,11 +50,38 @@ type Classification struct {
 	Requirements     []string
 }
 
+type storedFlag bool
+
+func (flag *storedFlag) Scan(value any) error {
+	switch number := value.(type) {
+	case int64:
+		*flag = number != 0
+	case float64:
+		*flag = number <= -1 || number >= 1
+	case string:
+		*flag = textFlag(number)
+	case []byte:
+		*flag = textFlag(string(number))
+	default:
+		return fmt.Errorf("cannot read ad flag from %T", value)
+	}
+	return nil
+}
+
+func textFlag(value string) storedFlag {
+	digits := strings.TrimLeft(value, " \t\n\v\f\r")
+	if len(digits) > 0 && (digits[0] == '+' || digits[0] == '-') {
+		digits = digits[1:]
+	}
+	digits = strings.TrimLeft(digits, "0")
+	return len(digits) > 0 && digits[0] >= '1' && digits[0] <= '9'
+}
+
 func readAd(rows *sql.Rows) (Ad, error) {
 	var ad Ad
 	var technologies, requirements sql.NullString
-	var requiresMaster, republished int64
-	var programming *int64
+	var requiresMaster, republished storedFlag
+	var programming *storedFlag
 	err := rows.Scan(
 		&ad.ID,
 		&ad.Source,
@@ -87,10 +116,8 @@ func readAd(rows *sql.Rows) (Ad, error) {
 	}
 	ad.Technologies = database.ParseList(technologies)
 	ad.Requirements = database.ParseList(requirements)
-	ad.RequiresMaster = requiresMaster != 0
-	ad.Republished = republished != 0
-	if programming != nil {
-		ad.IsProgrammingJob = new(*programming != 0)
-	}
+	ad.RequiresMaster = bool(requiresMaster)
+	ad.Republished = bool(republished)
+	ad.IsProgrammingJob = (*bool)(programming)
 	return ad, nil
 }
