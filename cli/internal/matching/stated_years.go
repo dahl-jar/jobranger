@@ -2,6 +2,7 @@ package matching
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -19,10 +20,13 @@ type statedYears struct {
 }
 
 const (
+	waiverWords      = `(?:men|but) (?:dette|det|this|it|that) (?:er|is) (?:ikke|not) (?:et |a |an )?(?:absolutt |absolute |hard |strict )?(?:krav|requirement|required)\b`
 	juniorPrefix     = "junior"
 	companyThreshold = 15
 	maxBMP           = 0xffff
 	juniorGap        = 3
+	verbGap          = 2
+	welcomeLength    = 4 + 2*juniorGap
 	numberWords      = `(?:[0-9]{1,2}|en|ett|to|tre|fire|fem|seks|sju|syv|Atte|ni|ti|one|two|three|four|five|six|seven|eight|nine|ten)`
 	quantityWords    = ` (?:(?:over|mer enn|more than|til sammen|samlet|hele) )*$`
 )
@@ -44,15 +48,16 @@ var (
 	preferenceAdverb = regexp.MustCompile(`\b(?:gjerne|helst|preferably)\b`)
 	equivalentRoute  = regexp.MustCompile(`\b(?:eller tilsvarende|or equivalent|kompensere|compensate)\b`)
 	yearReference    = regexp.MustCompile(`\b(?:(?:useful|good|rough) (?:reference|guide|guideline)|veiledende|en pekepinn)\b`)
-	yearWaiver       = regexp.MustCompile(`, (?:men|but) (?:dette|det|this|it|that) (?:er|is) (?:ikke|not) (?:et |a |an )?(?:absolutt |absolute |hard |strict )?(?:krav|requirement|required)\b`)
-	withYears        = regexp.MustCompile(`\b(?:med|with)` + quantityWords)
+	yearWaiver       = regexp.MustCompile(`(?:, | \(| - | )` + waiverWords)
+	nextWaiver       = regexp.MustCompile(`^` + waiverWords)
+	conjunction      = regexp.MustCompile(`\b(?:og|and)\b`)
+	withYears        = regexp.MustCompile(`^\W*(?:med|with)` + quantityWords)
 	companyWords     = regexp.MustCompile(`\b(?:(?:er|har|kan|tilbyr|hjelper|leverer) vi|we (?:are|have|can|offer|help|deliver))\b`)
 	companyHistory   = regexp.MustCompile(`\b(?:(?:vi|selskapet) har|(?:we|the company) (?:have|has))` + quantityWords)
 	mentorOffer      = regexp.MustCompile(`\b(?:du fAr|fAr du|you (?:get|will (?:get|join))|you'll (?:get|join))\b`)
 	mentorYears      = regexp.MustCompile(`\b(?:fadder|mentor|buddy|veileder|kolleg\w*|colleagues?|team) (?:med|with|som har|who has|who have)` + quantityWords)
 	itemWord         = regexp.MustCompile(`\w+`)
-	invitation       = regexp.MustCompile(`^(?:vurderer|velkommen|oppfordrer|consider|welcome|encourage)$`)
-	response         = regexp.MustCompile(`^(?:velkommen|velkomne|oppfordres|sOke|welcome|encouraged|apply)$`)
+	invitation       = regexp.MustCompile(`^(?:vurderer|oppfordrer|consider|welcome|encourage)$`)
 )
 
 func patternLetter(char rune) byte {
@@ -95,18 +100,29 @@ func findYears(text string) statedYears {
 	}
 	start := 0
 	splits := itemSplit.FindAllStringIndex(text, -1)
-	for _, split := range append(splits, []int{len(text), len(text)}) {
+	splits = append(splits, []int{len(text), len(text)})
+	for i, split := range splits {
 		if continuesMinimum(text, split[0]) {
 			continue
 		}
 		part := text[start:split[0]]
 		start = split[1]
-		demand := itemYears(unicodetext.CollapseSpace(part))
+		demand := itemYears(unicodetext.CollapseSpace(part), followingWaiver(text, splits[i:]))
 		if demand.found && (!best.found || demand.years < best.years) {
 			best = demand
 		}
 	}
 	return best
+}
+
+func followingWaiver(text string, splits [][]int) bool {
+	stop := splits[0][0]
+	if len(splits) < 2 || text[stop] != '.' && text[stop] != '!' {
+		return false
+	}
+	next := text[splits[0][1]:splits[1][0]]
+	mapped, _ := phraseText(unicodetext.CollapseSpace(next))
+	return nextWaiver.MatchString(mapped)
 }
 
 func continuesMinimum(text string, stop int) bool {
@@ -132,14 +148,14 @@ func (window *yearWindow) bounds(begin, finish, length int) (start, end int) {
 	return window.start, length
 }
 
-func itemYears(item string) statedYears {
+func itemYears(item string, waivedNext bool) statedYears {
 	var best statedYears
 	text, offsets := phraseText(item)
 	phrases := yearPhrase.FindAllStringSubmatchIndex(text, -1)
 	if len(phrases) == 0 {
 		return best
 	}
-	clues := readClues(text)
+	clues := readClues(text, waivedNext)
 	window := yearWindow{stops: windowEnd.FindAllStringIndex(text, -1)}
 	for _, phrase := range phrases {
 		begin, finish := phrase[0], phrase[1]
@@ -149,7 +165,7 @@ func itemYears(item string) statedYears {
 			continue
 		}
 		lead, tail := text[start:begin], text[finish:end]
-		if clues.skips(lead, start, finish) || optionalYears(lead, tail) || companyYears(lead, tail) {
+		if clues.skips(lead, start, finish, end) || optionalYears(lead, tail) || companyYears(lead, tail, start) {
 			continue
 		}
 		best = statedYears{years: years, phrase: item[offsets[begin]:offsets[finish]], found: true}
@@ -167,49 +183,99 @@ func yearNumber(mapped string) (int, bool) {
 }
 
 type itemClues struct {
-	offerEnd, waiverStart int
-	hasOffer, hasWaiver   bool
+	offerEnd, welcomeStart int
+	hasOffer, hasWelcome   bool
+	waivers                [][]int
+	conjunctions           [][]int
 }
 
-func readClues(text string) itemClues {
+func readClues(text string, waivedNext bool) itemClues {
 	var clues itemClues
 	if offer := mentorOffer.FindStringIndex(text); offer != nil {
 		clues.offerEnd, clues.hasOffer = offer[1], true
 	}
-	clues.waiverStart, clues.hasWaiver = lastWelcome(text)
-	for _, waiver := range yearWaiver.FindAllStringIndex(text, -1) {
-		clues.waiverStart = max(clues.waiverStart, waiver[0])
-		clues.hasWaiver = true
+	clues.welcomeStart, clues.hasWelcome = lastWelcome(text)
+	clues.waivers = yearWaiver.FindAllStringIndex(text, -1)
+	if waivedNext {
+		clues.waivers = append(clues.waivers, []int{len(text), len(text)})
+	}
+	if len(clues.waivers) > 0 {
+		clues.conjunctions = conjunction.FindAllStringIndex(text, -1)
 	}
 	return clues
 }
 
 func lastWelcome(text string) (int, bool) {
-	words := itemWord.FindAllStringIndex(text, -1)
-	latest, found := 0, false
-	firstAllowed := 0
-	for right, span := range words {
+	spans := itemWord.FindAllStringIndex(text, -1)
+	for i, span := range slices.Backward(spans) {
 		word := text[span[0]:span[1]]
-		if word == "ikke" || word == "not" {
-			firstAllowed = right + 2
+		if word != "vi" && word != "we" && word != "vurderer" && word != "oppfordrer" {
 			continue
 		}
-		junior, reply := strings.HasPrefix(word, juniorPrefix), response.MatchString(word)
-		if !junior && !reply {
-			continue
+		if i > 0 {
+			previous := text[spans[i-1][0]:spans[i-1][1]]
+			if previous == "ikke" || previous == "not" {
+				continue
+			}
 		}
-		for left := right - 1; left >= max(firstAllowed, right-juniorGap-1); left-- {
-			if text[words[left][1]:words[left+1][0]] != " " {
-				break
-			}
-			previous := text[words[left][0]:words[left][1]]
-			if welcomePair(previous, junior, reply) {
-				latest, found = max(latest, words[left][0]), true
-				break
-			}
+		if welcomesJuniors(invitationWords(text, spans[i:])) {
+			return span[0], true
 		}
 	}
-	return latest, found
+	return 0, false
+}
+
+func invitationWords(text string, spans [][]int) []string {
+	words := make([]string, 0, welcomeLength)
+	for i, span := range spans[:min(len(spans), welcomeLength)] {
+		word := text[span[0]:span[1]]
+		if word == "ikke" || word == "not" || i > 0 && text[spans[i-1][1]:span[0]] != " " {
+			break
+		}
+		words = append(words, word)
+	}
+	return words
+}
+
+func welcomesJuniors(words []string) bool {
+	if len(words) < 3 {
+		return false
+	}
+	if words[0] == "vurderer" || words[0] == "oppfordrer" {
+		return words[1] == "vi" && mentionsJuniors(words[2:])
+	}
+	if words[0] == "vi" && words[1] == "Onsker" && juniorWelcome(words[2:]) {
+		return true
+	}
+	return invitesJuniors(words[1:])
+}
+
+func invitesJuniors(afterSubject []string) bool {
+	for i, word := range afterSubject[:min(len(afterSubject), verbGap+1)] {
+		if word == "du" || word == "you" {
+			break
+		}
+		if invitation.MatchString(word) && mentionsJuniors(afterSubject[i+1:]) {
+			return true
+		}
+	}
+	return false
+}
+
+func juniorWelcome(words []string) bool {
+	for i, word := range words[:min(len(words), juniorGap+1)] {
+		after := words[i+1:]
+		if strings.HasPrefix(word, juniorPrefix) && slices.Contains(after[:min(len(after), juniorGap+1)], "velkommen") {
+			return true
+		}
+	}
+	return false
+}
+
+func mentionsJuniors(words []string) bool {
+	return slices.ContainsFunc(words[:min(len(words), juniorGap+1)], func(word string) bool {
+		return strings.HasPrefix(word, juniorPrefix)
+	})
 }
 
 func optionalYears(lead, tail string) bool {
@@ -217,12 +283,28 @@ func optionalYears(lead, tail string) bool {
 	return preferenceWord.MatchString(soft) || preferenceWord.MatchString(tail) || preferenceAdverb.MatchString(soft) || equivalentRoute.MatchString(tail) || yearReference.MatchString(tail)
 }
 
-func companyYears(lead, tail string) bool {
-	return companyHistory.MatchString(lead) || withYears.MatchString(lead) && companyWords.MatchString(tail)
+func companyYears(lead, tail string, start int) bool {
+	return companyHistory.MatchString(lead) || start == 0 && withYears.MatchString(lead) && companyWords.MatchString(tail)
 }
 
-func (clues itemClues) skips(lead string, start, finish int) bool {
-	if clues.hasWaiver && clues.waiverStart >= finish {
+func (clues *itemClues) waived(finish, end int) bool {
+	for len(clues.waivers) > 0 && clues.waivers[0][0] < finish {
+		clues.waivers = clues.waivers[1:]
+	}
+	if len(clues.waivers) == 0 || clues.waivers[0][0] > end {
+		return false
+	}
+	for len(clues.conjunctions) > 0 && clues.conjunctions[0][0] < finish {
+		clues.conjunctions = clues.conjunctions[1:]
+	}
+	return len(clues.conjunctions) == 0 || clues.conjunctions[0][0] >= clues.waivers[0][0]
+}
+
+func (clues *itemClues) skips(lead string, start, finish, end int) bool {
+	if clues.waived(finish, end) {
+		return true
+	}
+	if clues.hasWelcome && clues.welcomeStart >= finish {
 		return true
 	}
 	if !clues.hasOffer {
@@ -264,8 +346,4 @@ func applyStatedYears(match Match, title string, description *string, limits con
 	}
 	match.Blockers = blockers
 	return match
-}
-
-func welcomePair(previous string, junior, reply bool) bool {
-	return junior && invitation.MatchString(previous) || reply && strings.HasPrefix(previous, juniorPrefix)
 }

@@ -105,6 +105,7 @@ func TestShouldKeepPrintableText(t *testing.T) {
 	for _, tc := range []struct{ name, path, want string }{
 		{"should preserve printable boundaries", "~\u00a0\ufffd\U00010000", "~\u00a0\ufffd\U00010000"},
 		{"should keep quoted tab", "'a\tb'", "a\tb"},
+		{"should decode a pair in a path", `"a\uD83D\uDE00"`, "a\U0001F600"},
 		{"should keep supplementary character", "a\U0001F600", "a\U0001F600"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -164,29 +165,47 @@ func TestShouldReportFileFaults(t *testing.T) {
 	}
 }
 
+var invalidProfiles = []struct {
+	name, text string
+	problem    config.Problem
+}{
+	{"should report an alias for *b c: d", "y: yes\nx: *b c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *b c d: e", "y: yes\nx: *b c d: e", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *b \"c\": d", "y: yes\nx: *b \"c\": d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *b* c: d", "y: yes\nx: *b* c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *a.b: c", "y: yes\nx: *a.b: c", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *a/b: c", "y: yes\nx: *a/b: c", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *.a: c", "y: yes\nx: *.a: c", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for **bold** x: y", "y: yes\nx: **bold** x: y", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *:", "y: yes\nx: *:", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *'a': b", "y: yes\nx: *'a': b", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should reject *,a", "y: yes\nx: *,a", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject Java *foo: bar", "y: yes\nx: Java *foo: bar", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject x *b c: d", "y: yes\nx: x *b c: d", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject 'x' *b: d", "y: yes\nx: 'x' *b: d", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject \"x: *b\" c: d", "y: yes\nx: \"x: *b\" c: d", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject a: b: *c d: e", "y: yes\nx: a: b: *c d: e", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should report an alias for *missing", "y: yes\nx: *missing", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *bold* text", "y: yes\nx: *bold* text", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *bold*", "y: yes\nx: *bold*", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for [a, *b c]", "y: yes\nx: [a, *b c]", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for *a: b", "y: yes\nx: *a: b", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should reject summary: Java *foo: bar", "y: yes\nsummary: Java *foo: bar", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject x: 'a' *foo: b", "y: yes\nx: 'a' *foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject x: a, *foo: b", "y: yes\nx: a, *foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject x: a [*foo: b", "y: yes\nx: a [*foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should report an alias for x: *foo : b", "y: yes\nx: *foo : b", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should report an alias for x: *æ", "y: yes\nx: *æ", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
+	{"should reject *", "y: yes\nx: *", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject * x", "y: yes\nx: * x", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject empty document", "", config.Problem{Location: profileName, Kind: config.NotSection}},
+	{"should reject root list", "[]", config.Problem{Location: profileName, Kind: config.NotSection}},
+	{"should report duplicate before unknown key", "x: a\nx: b", config.Problem{Location: "x", Kind: config.DuplicateKey}},
+}
+
 func TestShouldLocateInvalidProfiles(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name, text string
-		problem    config.Problem
-	}{
-		{"should report an alias for *missing", "y: yes\nx: *missing", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
-		{"should report an alias for *bold* text", "y: yes\nx: *bold* text", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
-		{"should report an alias for *bold*", "y: yes\nx: *bold*", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
-		{"should report an alias for [a, *b c]", "y: yes\nx: [a, *b c]", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
-		{"should report an alias for *a: b", "y: yes\nx: *a: b", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
-		{"should reject summary: Java *foo: bar", "y: yes\nsummary: Java *foo: bar", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
-		{"should reject x: 'a' *foo: b", "y: yes\nx: 'a' *foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
-		{"should reject x: a, *foo: b", "y: yes\nx: a, *foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
-		{"should reject x: a [*foo: b", "y: yes\nx: a [*foo: b", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
-		{"should report an alias for x: *foo : b", "y: yes\nx: *foo : b", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
-		{"should report an alias for x: *æ", "y: yes\nx: *æ", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
-		{"should reject *", "y: yes\nx: *", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
-		{"should reject * x", "y: yes\nx: * x", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
-		{"should reject empty document", "", config.Problem{Location: profileName, Kind: config.NotSection}},
-		{"should reject root list", "[]", config.Problem{Location: profileName, Kind: config.NotSection}},
-		{"should report duplicate before unknown key", "x: a\nx: b", config.Problem{Location: "x", Kind: config.DuplicateKey}},
-	} {
+	for _, tc := range invalidProfiles {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			path := profilePath(t, tc.text)

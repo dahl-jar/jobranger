@@ -3,6 +3,7 @@ package configtests
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/dahl-jar/jobranger/cli/internal/config"
@@ -112,6 +113,7 @@ func TestShouldRejectMisplacedBreaks(t *testing.T) {
 		name, text string
 		line       int
 	}{
+		{"should reject a break below an anchor comment", "about: &a # x\n  'x\u2028y'", 2},
 		{"should reject an initial untagged break", "x: \u2028a", 1},
 		{"should reject a break after an escaped quote", "x: \"a\\\"b\u2028c\"", 1},
 		{"should reject a break inside a block", "x: |\n  a\u2028b\n", 2},
@@ -138,6 +140,11 @@ func TestShouldRejectMisplacedBreaks(t *testing.T) {
 func TestShouldFoldBreakRuns(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, text, want string }{
+		{"should strip a literal separator", "x: |-\n    \u2028", ""},
+		{"should read an empty anchored literal", "x: &a |\n    \u2029", ""},
+		{"should strip a tagged folded break", "x: ! >-\n    \u0085", ""},
+		{"should read two folded string separators", "x: !!str >\n    \u2028\u2028", ""},
+		{"should preserve a break after a full tag", "x: !<tag:yaml.org,2002:str> x\u2028y", "x\u2028y"},
 		{"should keep a line separator after a tag", "x: ! \u2028a", "\u2028a"},
 		{"should fold a next line after an anchor", "x: &x \u0085a", " a"},
 		{"should keep a paragraph separator after an anchor", "x: &x \u2029a", "\u2029a"},
@@ -193,4 +200,33 @@ func TestShouldPreserveEscapedMarkers(t *testing.T) {
 func checkBreakLine(t *testing.T, err error, line int) {
 	t.Helper()
 	wantProblems(t, err, config.Problem{Location: profileName, Kind: config.NotYAML, Line: line})
+}
+
+func TestShouldKeepListBreaksAfterComments(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, summary string }{
+		{"should skip a tag comment", "!\n  # note\n  \"a\""},
+		{"should skip a quote in an anchor comment", "&a # it's here\n  'a'"},
+		{"should skip both comment lines", "&a # first\n  # second\n  \"a\""},
+		{"should read a block below an anchor comment", "&a # note\n  |-\n    a"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			text := "summary: " + tc.summary + "\nlanguages: [x\u2028y]"
+			reader := openProfile(t, text, "summary", "languages")
+
+			summary := reader.Text("summary")
+			languages := reader.StrictTexts("languages")
+
+			if summary == nil || *summary != "a" {
+				t.Errorf("summary = %v, want a", summary)
+			}
+			if !slices.Equal(languages, []string{"x\u2028y"}) {
+				t.Errorf("languages = %q, want [x\\u2028y]", languages)
+			}
+			if err := reader.Err(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 }

@@ -62,14 +62,14 @@ func document(text, fileName string) (*yaml.Node, []Problem) {
 		return invalid(line)
 	}
 	original, breaks := maskedText(loaderText(text))
-	source := combineEscapes(original)
+	source, markers := combineEscapes(original)
 	loader, err := yaml.NewLoader(strings.NewReader(source))
 	if err != nil {
 		return nil, []Problem{loadProblem(err, fileName, source)}
 	}
 	var first, second yaml.Node
 	if err := loader.Load(&first); errors.Is(err, io.EOF) {
-		if line := restoreBreaks(nil, source, breaks); line != 0 {
+		if line := restoreBreaks(nil, source, breaks, markers.letter); line != 0 {
 			return invalid(line)
 		}
 		return nil, nil
@@ -77,8 +77,8 @@ func document(text, fileName string) (*yaml.Node, []Problem) {
 		return nil, []Problem{loadProblem(err, fileName, source)}
 	}
 	root := first.Content[0]
-	misplaced := restoreBreaks(root, source, breaks)
-	restoreEscapes(root, original, source)
+	misplaced := restoreBreaks(root, source, breaks, markers.letter)
+	markers.restore(root)
 	var problems []Problem
 	if fatal := walk(root, "", fileName, 0, &problems); fatal != nil {
 		return nil, []Problem{*fatal}
@@ -108,9 +108,16 @@ func controlLine(text string) int {
 	return 0
 }
 
+const (
+	aliasStart   = `\*[^\s,\[\]{}]`
+	linePrefix   = `^[ \t]*(?:[-?][ \t]+)*`
+	optionalKey  = `(?:(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^:'"]+):[ \t]+)?`
+	optionalFlow = `(?:[\[{][ \t]*(?:.*,[ \t]*)?)?`
+)
+
 var (
-	aliasBeforeColon = regexp.MustCompile(`(?:^[ \t]*(?:[-?][ \t]+)*|:[ \t]+)(?:[\[{][ \t]*(?:.*,[ \t]*)?)?\*[\pL\pN_-]+[ \t]*$`)
-	aliasName        = regexp.MustCompile(`^\*[\pL\pN_-]`)
+	aliasBeforeColon = regexp.MustCompile(linePrefix + optionalKey + optionalFlow + aliasStart + `.*:$`)
+	aliasName        = regexp.MustCompile(`^` + aliasStart)
 )
 
 func scannerAlias(source string, failure *yaml.LoadError) bool {
@@ -128,19 +135,18 @@ func scannerAlias(source string, failure *yaml.LoadError) bool {
 		}
 		column := failure.Mark.Column
 		return column > 0 && column <= len(chars) && chars[column-1] == ':' &&
-			aliasBeforeColon.MatchString(string(chars[:column-1]))
+			aliasBeforeColon.MatchString(string(chars[:column]))
 	}
 	return false
 }
 
 func loadProblem(err error, fileName, source string) Problem {
-	const unknownAnchor = "unknown anchor '"
 	problem := Problem{Location: fileName, Kind: NotYAML, Line: 1}
 	failure, ok := errors.AsType[*yaml.LoadError](err)
 	if !ok {
 		return problem
 	}
-	if failure.Stage == yaml.ComposerStage && strings.HasPrefix(failure.Message, unknownAnchor) ||
+	if failure.Stage == yaml.ComposerStage && strings.HasPrefix(failure.Message, "unknown anchor '") ||
 		failure.Stage == yaml.ScannerStage && scannerAlias(source, failure) {
 		problem.Kind = AliasUsed
 	}

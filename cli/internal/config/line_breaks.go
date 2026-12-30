@@ -54,13 +54,14 @@ type breakCursor struct {
 	lines      []int
 	remaining  []lineBreak
 	firstError int
+	marker     rune
 }
 
-func restoreBreaks(root *yaml.Node, source string, breaks []lineBreak) int {
+func restoreBreaks(root *yaml.Node, source string, breaks []lineBreak, marker rune) int {
 	if len(breaks) == 0 {
 		return 0
 	}
-	cursor := breakCursor{source: []rune(source), lines: []int{0}, remaining: breaks}
+	cursor := breakCursor{source: []rune(source), lines: []int{0}, remaining: breaks, marker: marker}
 	for i, char := range cursor.source {
 		if char == '\n' {
 			cursor.lines = append(cursor.lines, i+1)
@@ -103,7 +104,7 @@ func (cursor *breakCursor) restore(node *yaml.Node) {
 	if len(cursor.remaining) == 0 || cursor.remaining[0].offset >= end {
 		return
 	}
-	span := breakSpan(cursor.source, start, end, node)
+	span := breakSpan(cursor.source, start, end, node, cursor.marker)
 	for len(cursor.remaining) > 0 && cursor.remaining[0].offset < end {
 		item := cursor.remaining[0]
 		if !span.allowedBreak(cursor.source, item) && cursor.firstError == 0 {
@@ -116,12 +117,29 @@ func (cursor *breakCursor) restore(node *yaml.Node) {
 
 func tokenStart(source []rune, start int) int {
 	for start < len(source) && (source[start] == '&' || source[start] == '!') {
-		for start < len(source) && !strings.ContainsRune(" \n\t,[]{}", source[start]) {
-			start++
+		start = propertyEnd(source, start)
+		for start < len(source) {
+			if source[start] == '#' {
+				start = lineEnd(source, start)
+			} else if strings.ContainsRune(" \n\t", source[start]) {
+				start++
+			} else {
+				break
+			}
 		}
-		for start < len(source) && strings.ContainsRune(" \n\t", source[start]) {
-			start++
+	}
+	return start
+}
+
+func propertyEnd(source []rune, start int) int {
+	if source[start] == '!' && start+1 < len(source) && source[start+1] == '<' {
+		if offset := slices.Index(source[start:], '>'); offset >= 0 {
+			return start + offset + 1
 		}
+		return len(source)
+	}
+	for start < len(source) && !strings.ContainsRune(" \n\t,[]{}", source[start]) {
+		start++
 	}
 	return start
 }
@@ -136,7 +154,7 @@ func scalarEnd(source []rune, start int, node *yaml.Node) int {
 		token = lineEnd(source, token)
 	}
 	end := contentEnd(source, token, node.Value)
-	if !block {
+	if !block || node.Value == "" && !slices.Contains(source[token:], '\n') {
 		return end
 	}
 	if end > token {
@@ -182,12 +200,12 @@ type scalarSpan struct {
 	first          int
 }
 
-func breakSpan(source []rune, start, end int, node *yaml.Node) scalarSpan {
+func breakSpan(source []rune, start, end int, node *yaml.Node, marker rune) scalarSpan {
 	text := source[start:end]
 	span := scalarSpan{
 		plain: node.Style&^yaml.TaggedStyle == 0,
 		blocked: node.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 || slices.Contains(text, '\n') ||
-			node.Style&yaml.DoubleQuotedStyle != 0 && slices.Contains(text, '\\'),
+			node.Style&yaml.DoubleQuotedStyle != 0 && (slices.Contains(text, '\\') || slices.Contains(text, marker)),
 		first: start,
 	}
 	for span.first < end && strings.ContainsRune(masks, source[span.first]) {

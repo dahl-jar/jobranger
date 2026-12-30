@@ -150,7 +150,7 @@ func checkYearAds(t *testing.T, result matching.Classification, tc yearAd) {
 
 func TestShouldReadExperienceDemands(t *testing.T) {
 	t.Parallel()
-	for _, tc := range slices.Concat(experienceAds(), minimumAds()) {
+	for _, tc := range slices.Concat(experienceAds(), minimumAds(), sentenceAds(), waiverAds(), juniorAds(), companyAds()) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			answer := requireYearsAnswer(t)
@@ -190,8 +190,8 @@ func experienceAds() []yearAd {
 		{"should require experience working in a team", "You have worked in a team with at least 5 years of experience", 5, "at least 5 years of experience"},
 		{"should keep team minimum in another sentence", "Du får hjelp. Team med minst 5 års erfaring", 5, "minst 5 års erfaring"},
 		{"should waive minimum when juniors are considered", "Minst 5 års erfaring, men vi vurderer også juniorer", 0, ""},
-		{"should waive minimum when juniors are welcome", "Minst 5 års erfaring, juniorer er også velkomne", 0, ""},
-		{"should keep invitation despite excluding seniors", "Minst 5 års erfaring, juniorer er velkomne, men ikke seniorer", 0, ""},
+		{"should keep minimum for a passive plural welcome", "Minst 5 års erfaring, juniorer er også velkomne", 5, "Minst 5 års erfaring"},
+		{"should keep minimum despite excluding seniors", "Minst 5 års erfaring, juniorer er velkomne, men ikke seniorer", 5, "Minst 5 års erfaring"},
 	}
 }
 
@@ -202,7 +202,7 @@ func minimumAds() []yearAd {
 		{"should read nine years", "Minst 9 års erfaring", 9, "Minst 9 års erfaring"},
 		{"should keep zero before a higher minimum", "0-2 års erfaring. Minst 5 års erfaring", 0, "0-2 års erfaring"},
 		{"should ignore both waived demands", "Minst 3 års erfaring, men dette er ikke et krav, minst 5 års erfaring, men dette er ikke et krav", 0, ""},
-		{"should accept a singular welcome", "Minst 5 års erfaring, juniorer er velkommen", 0, ""},
+		{"should keep minimum for a passive singular welcome", "Minst 5 års erfaring, juniorer er velkommen", 5, "Minst 5 års erfaring"},
 		{"should allow three words before juniors", "Minst 5 års erfaring, we welcome one two three juniors", 0, ""},
 		{"should keep minimum for supervising juniors", "Minst 5 års erfaring, og du veileder juniorer", 5, "Minst 5 års erfaring"},
 		{"should keep minimum when juniors are excluded", "Minst 5 års erfaring, men vi vurderer ikke juniorer", 5, "Minst 5 års erfaring"},
@@ -306,5 +306,65 @@ func TestShouldScanLongDescriptions(t *testing.T) {
 			}
 			checkDemand(t, got, 3, 3, phrase)
 		})
+	}
+}
+
+func companyAds() []yearAd {
+	return []yearAd{
+		{"should keep minimum for products we help build", "We need a developer with at least 5 years of experience and a passion for the products we help build", 5, "at least 5 years of experience"},
+		{"should keep minimum before a job offer", "Er du utvikler med minst 3 års erfaring kan vi tilby deg en spennende jobb", 3, "minst 3 års erfaring"},
+		{"should keep minimum before a pay offer", "Developer with at least 5 years of experience, we offer great pay", 5, "at least 5 years of experience"},
+		{"should keep minimum before team activities", "We are looking for someone with 3+ years of experience to join a team where we have fun", 3, "3+ years of experience"},
+		{"should ignore employer experience at the start", "Med 10+ års erfaring er vi en trygg arbeidsgiver", 0, ""},
+		{"should ignore company experience after a dash", "- With 10+ years of experience we are a leading company", 0, ""},
+		{"should ignore years the company has", "Vi har 10+ års erfaring", 0, ""},
+	}
+}
+
+func juniorAds() []yearAd {
+	return []yearAd{
+		{"should keep minimum for encouraging juniors", "Minst 5 års erfaring, og du oppfordrer juniorer til å utvikle seg", 5, "Minst 5 års erfaring"},
+		{"should keep minimum for helping juniors", "Minst 5 års erfaring, og du hjelper juniorer med å søke råd", 5, "Minst 5 års erfaring"},
+		{"should keep minimum for a passive invitation", "Minst 5 års erfaring, men juniorer oppfordres til å søke", 5, "Minst 5 års erfaring"},
+		{"should keep minimum when a junior can apply", "Minst 5 års erfaring, men er du junior kan du også søke", 5, "Minst 5 års erfaring"},
+		{"should keep minimum when you encourage juniors", "Minst 5 års erfaring, we expect you encourage juniors", 5, "Minst 5 års erfaring"},
+		{"should keep minimum for a negated invitation", "Minst 5 års erfaring, men vi ønsker ikke juniorer velkommen", 5, "Minst 5 års erfaring"},
+		{"should keep minimum for mentoring junior developers", "At least 5 years of experience, and you encourage junior developers to grow", 5, "At least 5 years of experience"},
+		{"should keep minimum for a passive english invitation", "At least 5 years of experience, but juniors are welcome to apply", 5, "At least 5 years of experience"},
+		{"should waive minimum with inverted word order", "Minst 5 års erfaring, da vurderer vi også juniorer", 0, ""},
+		{"should waive minimum when we welcome juniors", "Minst 5 års erfaring, but we also welcome juniors", 0, ""},
+		{"should waive minimum for an explicit norwegian welcome", "Minst 5 års erfaring, men vi ønsker også juniorer velkommen", 0, ""},
+	}
+}
+
+func waiverAds() []yearAd {
+	return []yearAd{
+		{"should keep minimum before a joined licence", "Minst 5 års erfaring og førerkort, men det er ikke et krav", 5, "Minst 5 års erfaring"},
+		{"should keep minimum before joined skills", "Minst 5 års erfaring med Java og Kotlin, men dette er ikke et krav", 5, "Minst 5 års erfaring"},
+		{"should keep minimum before joined English skills", "At least 5 years of experience with Java and Kotlin, but this is not a requirement", 5, "At least 5 years of experience"},
+		{"should keep minimum before joined skills with a parenthetical waiver", "Minst 5 års erfaring med Java og Kotlin (men dette er ikke et krav)", 5, "Minst 5 års erfaring"},
+		{"should keep minimum before joined skills with a following waiver", "Minst 5 års erfaring med Java og Kotlin. Men dette er ikke et krav", 5, "Minst 5 års erfaring"},
+		{"should waive minimum with joined adjectives", "Minst 5 års relevant og variert erfaring, men dette er ikke et krav", 0, ""},
+		{"should waive minimum before joined training offer", "Minst 5 års erfaring, men dette er ikke et krav og vi lærer deg opp", 0, ""},
+		{"should waive minimum after a joined licence", "Førerkort og minst 5 års erfaring, men dette er ikke et krav", 0, ""},
+		{"should waive minimum with Android", "Minst 5 års erfaring med Android, men dette er ikke et krav", 0, ""},
+		{"should keep minimum before an AWS waiver", "Minst 5 års erfaring, og AWS er et pluss, men det er ikke et krav", 5, "Minst 5 års erfaring"},
+		{"should keep minimum before a SQL waiver", "Minst 5 års erfaring med Java og kunnskap om SQL, men dette er ikke et krav", 5, "Minst 5 års erfaring"},
+		{"should waive minimum with a Java preference", "Minst 5 års erfaring, helst med Java, men dette er ikke et krav", 0, ""},
+	}
+}
+
+func sentenceAds() []yearAd {
+	return []yearAd{
+		{"should waive minimum in parentheses", "Minst 3 års erfaring (men dette er ikke et krav)", 0, ""},
+		{"should waive minimum after a dash", "Minst 3 års erfaring – men dette er ikke et krav", 0, ""},
+		{"should waive minimum after a hyphen", "Minst 3 års erfaring - men dette er ikke et krav", 0, ""},
+		{"should waive minimum without punctuation", "Minst 3 års erfaring men dette er ikke et krav", 0, ""},
+		{"should waive minimum in the next sentence", "Minst 3 års erfaring. Men dette er ikke et krav", 0, ""},
+		{"should waive minimum in the next english sentence", "At least 3 years of experience. But this is not a requirement", 0, ""},
+		{"should keep minimum across an intervening sentence", "Minst 3 års erfaring. Førerkort er en fordel. Men dette er ikke et krav", 3, "Minst 3 års erfaring"},
+		{"should keep minimum before a separate SQL waiver", "Minst 3 års erfaring med Java og kunnskap om SQL. Men dette er ikke et krav", 3, "Minst 3 års erfaring"},
+		{"should keep minimum across a line break", "Minst 3 års erfaring.\nMen dette er ikke et krav", 3, "Minst 3 års erfaring"},
+		{"should keep minimum without a contrasting conjunction", "Minst 3 års erfaring. Dette er ikke et krav", 3, "Minst 3 års erfaring"},
 	}
 }
