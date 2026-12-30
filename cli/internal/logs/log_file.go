@@ -7,7 +7,7 @@ import (
 )
 
 func appendLine(dir, name string, line []byte) {
-	path := dir + "/" + name
+	path := privatefiles.ChildPath(dir, name)
 	if err := privatefiles.CreateParent(path, nil); err != nil {
 		return
 	}

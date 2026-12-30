@@ -71,22 +71,28 @@ func TestShouldRefuseUnsafeDatabasePaths(t *testing.T) {
 		for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
 			t.Run(tc.name+suffix, func(t *testing.T) {
 				t.Parallel()
-				path := filepath.Join(t.TempDir(), "x.db")
-				var before []byte
-				if suffix != "" {
-					closeSeed(t, path, 5)
-					before = fileBytes(t, path)
+				refuse := func(path string) {
+					blocker := path + suffix
+					checkDatabaseError(t, tc.create(blocker))
+					db, err := database.Open(t.Context(), path, nil)
+					failure, ok := errors.AsType[*privatefiles.FileError](err)
+					if db != nil || !ok || failure.Path != blocker || failure.Reason != tc.reason {
+						t.Errorf("Open = %v, %v; want nil, %s at %s", db, err, tc.reason, blocker)
+					}
 				}
-				blocker := path + suffix
-				checkDatabaseError(t, tc.create(blocker))
-
-				db, err := database.Open(t.Context(), path, nil)
-
-				failure, ok := errors.AsType[*privatefiles.FileError](err)
-				if db != nil || !ok || failure.Path != blocker || failure.Reason != tc.reason {
-					t.Errorf("Open = %v, %v; want nil, %s at %s", db, err, tc.reason, blocker)
+				path := filepath.Join(t.TempDir(), "data.db")
+				refuse(path)
+				if suffix == "" {
+					return
 				}
-				if suffix != "" && !slices.Equal(before, fileBytes(t, path)) {
+				if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("data.db after refusal: %v, want not found", err)
+				}
+				existing := filepath.Join(t.TempDir(), "x.db")
+				closeSeed(t, existing, 5)
+				before := fileBytes(t, existing)
+				refuse(existing)
+				if !slices.Equal(before, fileBytes(t, existing)) {
 					t.Error("refusal changed the database")
 				}
 			})

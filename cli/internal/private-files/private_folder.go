@@ -38,6 +38,13 @@ func Parent(path string) string {
 	}
 }
 
+func ChildPath(dir, name string) string {
+	if !strings.Contains(dir, "..") {
+		return filepath.Join(dir, name)
+	}
+	return dir + "/" + name
+}
+
 func AbsolutePath(path string) (string, error) {
 	if !strings.Contains(path, "..") {
 		return filepath.Abs(path)
@@ -112,7 +119,7 @@ func makeFolder(dir string) error {
 }
 
 func RequireWritableFolder(dir string) error {
-	path, err := filepath.Abs(dir)
+	path, err := AbsolutePath(dir)
 	if err != nil {
 		return &FolderError{Path: dir, Err: err}
 	}
@@ -127,7 +134,7 @@ func RequireWritableFolder(dir string) error {
 			}
 			return nil
 		}
-		parent := filepath.Dir(path)
+		parent := Parent(path)
 		if parent == path {
 			return &FolderError{Path: path, Err: err}
 		}

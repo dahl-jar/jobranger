@@ -126,7 +126,7 @@ func RemoveLeftovers(path string) error {
 		if !matched || entry.IsDir() || !strings.HasSuffix(rest, tempSuffix) {
 			continue
 		}
-		if err := unlinkTemp(dir + "/" + entry.Name()); err != nil {
+		if err := unlinkTemp(ChildPath(dir, entry.Name())); err != nil {
 			return err
 		}
 	}

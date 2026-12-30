@@ -49,13 +49,13 @@ func Open(ctx context.Context, path string, report privatefiles.Report) (*Databa
 	if err := privatefiles.CreateParent(path, report); err != nil {
 		return nil, err
 	}
+	if err := checkSideFiles(path); err != nil {
+		return nil, err
+	}
 	if err := prepareFile(path, report); err != nil {
 		return nil, err
 	}
 
-	if err := checkSideFiles(path); err != nil {
-		return nil, err
-	}
 	if err := checkVersion(ctx, path); err != nil {
 		return nil, err
 	}

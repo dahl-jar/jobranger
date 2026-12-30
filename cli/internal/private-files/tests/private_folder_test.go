@@ -140,3 +140,28 @@ func TestShouldRejectFoldersAtFilePaths(t *testing.T) {
 
 	checkFile(t, err)
 }
+
+func TestShouldCheckWritableFolderThroughLinkedParent(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	checkFile(t, os.Chmod(dir, 0o700))
+	checkFile(t, os.MkdirAll("other/sub", 0o700))
+	checkFile(t, os.Symlink("other/sub", "link"))
+	cwd, err := os.Getwd()
+	checkFile(t, err)
+	parent := cwd + "/link/.."
+	const path = "link/../data"
+
+	seedFile(t, "other/data", "old", 0o600)
+	t.Run("should report the blocking file", func(t *testing.T) {
+		err := privatefiles.RequireWritableFolder(path)
+		wantFolderError(t, err, parent+"/data", true, "a file is at the folder path")
+	})
+	checkFile(t, os.Remove("other/data"))
+	checkFile(t, os.Chmod("other", 0o500))
+	t.Cleanup(func() { checkFile(t, os.Chmod("other", 0o700)) })
+
+	err = privatefiles.RequireWritableFolder(path)
+
+	wantFolderError(t, err, parent, false, "folder is not writable")
+}
