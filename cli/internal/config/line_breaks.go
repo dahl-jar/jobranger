@@ -154,7 +154,7 @@ func scalarEnd(source []rune, start int, node *yaml.Node) int {
 		token = lineEnd(source, token)
 	}
 	end := contentEnd(source, token, node.Value)
-	if !block || node.Value == "" && !slices.Contains(source[token:], '\n') {
+	if !block {
 		return end
 	}
 	if end > token {
@@ -163,6 +163,11 @@ func scalarEnd(source []rune, start int, node *yaml.Node) int {
 	for end < len(source) {
 		next := lineEnd(source, end)
 		if strings.Trim(string(source[end:next]), " \n"+masks) != "" {
+			break
+		}
+		if source[next-1] != '\n' && strings.Trim(node.Value, "\n") == "" {
+			feeds := strings.Count(string(source[token:end]), "\n")
+			node.Value = node.Value[:min(feeds, len(node.Value))]
 			break
 		}
 		end = next
@@ -200,12 +205,21 @@ type scalarSpan struct {
 	first          int
 }
 
+func hasMarker(text []rune, marker rune) bool {
+	for i, char := range text {
+		if char == marker && i+1 < len(text) && markerDigit(text[i+1]) {
+			return true
+		}
+	}
+	return false
+}
+
 func breakSpan(source []rune, start, end int, node *yaml.Node, marker rune) scalarSpan {
 	text := source[start:end]
 	span := scalarSpan{
 		plain: node.Style&^yaml.TaggedStyle == 0,
 		blocked: node.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 || slices.Contains(text, '\n') ||
-			node.Style&yaml.DoubleQuotedStyle != 0 && (slices.Contains(text, '\\') || slices.Contains(text, marker)),
+			node.Style&yaml.DoubleQuotedStyle != 0 && (slices.Contains(text, '\\') || hasMarker(text, marker)),
 		first: start,
 	}
 	for span.first < end && strings.ContainsRune(masks, source[span.first]) {

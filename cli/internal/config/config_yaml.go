@@ -108,17 +108,70 @@ func controlLine(text string) int {
 	return 0
 }
 
-const (
-	aliasStart   = `\*[^\s,\[\]{}]`
-	linePrefix   = `^[ \t]*(?:[-?][ \t]+)*`
-	optionalKey  = `(?:(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^:'"]+):[ \t]+)?`
-	optionalFlow = `(?:[\[{][ \t]*(?:.*,[ \t]*)?)?`
-)
+var aliasName = regexp.MustCompile(`^\*[^\s,\[\]{}]`)
 
-var (
-	aliasBeforeColon = regexp.MustCompile(linePrefix + optionalKey + optionalFlow + aliasStart + `.*:$`)
-	aliasName        = regexp.MustCompile(`^` + aliasStart)
-)
+type aliasScan struct {
+	line          []rune
+	depth         int
+	start, quoted bool
+}
+
+func aliasBeforeColon(line []rune) bool {
+	scan := aliasScan{line: line, start: true}
+	for i := 0; i < len(line); {
+		if line[i] == '#' && (scan.start || i == 0 || scan.spaceAt(i-1)) {
+			return false
+		}
+		if scan.start && line[i] == '*' {
+			return aliasName.MatchString(string(line[i:]))
+		}
+		i = scan.advance(i)
+	}
+	return false
+}
+
+func (scan *aliasScan) spaceAt(i int) bool {
+	return i < len(scan.line) && strings.ContainsRune(" \t", scan.line[i])
+}
+
+func (scan *aliasScan) advance(i int) int {
+	if scan.spaceAt(i) {
+		return i + 1
+	}
+	if scan.start {
+		switch scan.line[i] {
+		case '&', '!':
+			return propertyEnd(scan.line, i)
+		case '-', '?':
+			if scan.spaceAt(i + 1) {
+				return i + 1
+			}
+		case '"', '\'':
+			scan.start, scan.quoted = false, true
+			return quoteEnd(scan.line, i)
+		case '[', '{':
+			scan.depth++
+			return i + 1
+		}
+	}
+	scan.start = scan.separator(i)
+	scan.quoted = false
+	return i + 1
+}
+
+func (scan *aliasScan) separator(i int) bool {
+	switch scan.line[i] {
+	case ']', '}':
+		if scan.depth > 0 {
+			scan.depth--
+		}
+	case ',':
+		return scan.depth > 0
+	case ':':
+		return scan.spaceAt(i+1) || scan.depth > 0 && scan.quoted
+	}
+	return false
+}
 
 func scannerAlias(source string, failure *yaml.LoadError) bool {
 	const scanningAlias = "while scanning an alias"
@@ -135,7 +188,7 @@ func scannerAlias(source string, failure *yaml.LoadError) bool {
 		}
 		column := failure.Mark.Column
 		return column > 0 && column <= len(chars) && chars[column-1] == ':' &&
-			aliasBeforeColon.MatchString(string(chars[:column]))
+			aliasBeforeColon(chars[:column])
 	}
 	return false
 }

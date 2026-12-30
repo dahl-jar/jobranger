@@ -24,15 +24,23 @@ type escapeMarkers struct {
 	pairs  map[string]string
 }
 
+func markerDigit(char rune) bool {
+	return char >= '0' && char <= '9'
+}
+
 func unusedLetter(source string) rune {
 	const firstFallback = '\u4E00'
 	const lastFallback = '\u9FFF'
 	used := make(map[rune]bool)
+	var previous rune
 	for i, char := range source {
-		if char == '\\' {
-			char = escapedLetter(source[i:])
+		if char == '\\' || markerDigit(char) {
+			used[previous] = true
 		}
-		used[char] = true
+		if char == '\\' {
+			used[escapedLetter(source[i:])] = true
+		}
+		previous = char
 	}
 	for _, letter := range markerLetters {
 		if !used[letter] {

@@ -140,6 +140,10 @@ func TestShouldRejectMisplacedBreaks(t *testing.T) {
 func TestShouldFoldBreakRuns(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, text, want string }{
+		{"should keep an empty literal", "x: |+\n    \u2028", ""},
+		{"should keep an empty folded value", "x: >+\n    \u2028", ""},
+		{"should clip an empty line", "x: |\n\n    \u2028", ""},
+		{"should keep two empty lines", "x: |+\n\n\n    \u2028", "\n\n"},
 		{"should strip a literal separator", "x: |-\n    \u2028", ""},
 		{"should read an empty anchored literal", "x: &a |\n    \u2029", ""},
 		{"should strip a tagged folded break", "x: ! >-\n    \u0085", ""},

@@ -169,6 +169,13 @@ var invalidProfiles = []struct {
 	name, text string
 	problem    config.Problem
 }{
+	{"should report an alias for \"summary\" : *b c: d", "\"summary\" : *b c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 1}},
+	{"should report an alias for 'summary' : *b c: d", "'summary' : *b c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 1}},
+	{"should report an alias for it's: *b c: d", "it's: *b c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 1}},
+	{"should report an alias for a\"b: *b c: d", "a\"b: *b c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 1}},
+	{"should report an alias for x: {a: *b c: d", "x: {a: *b c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 1}},
+	{"should report an alias for {a: *b]: d", "{a: *b]: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 1}},
+	{"should report an alias for x: [{a: *b c: d", "x: [{a: *b c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 1}},
 	{"should report an alias for *b c: d", "y: yes\nx: *b c: d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
 	{"should report an alias for *b c d: e", "y: yes\nx: *b c d: e", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
 	{"should report an alias for *b \"c\": d", "y: yes\nx: *b \"c\": d", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},

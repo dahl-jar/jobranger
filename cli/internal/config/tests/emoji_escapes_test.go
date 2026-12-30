@@ -7,12 +7,21 @@ import (
 	"github.com/dahl-jar/jobranger/cli/internal/config"
 )
 
+const (
+	pair     = `\uD83D\uDE00`
+	alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	face     = "\U0001f600"
+	numbered = "A0B0C0D0E0F0G0H0I0J0K0L0M0N0O0P0Q0R0S0T0U0V0W0X0Y0Z0a0b0c0d0e0f0g0h0i0j0k0l0m0n0o0p0q0r0s0t0u0v0w0x0y0z0"
+)
+
 func TestShouldReadEscapePairs(t *testing.T) {
 	t.Parallel()
-	const pair = `\uD83D\uDE00`
-	const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	const face = "\U0001f600"
 	for _, tc := range []struct{ name, text, key, want string }{
+		{"should read an anchor beside the alphabet", `about: &a\uD83D\uDE00 "\uD83D\uDE00" # ` + alphabet, "about", face},
+		{"should preserve numbered letters", `x: "` + numbered + pair + `"`, "x", numbered + face},
+		{"should allow a separator after A", "x: \"A x\u2028y\" # " + pair, "x", "A x\u2028y"},
+		{"should preserve an escaped digit after A", `x: "A\x30000000000\uD83D\uDE00"`, "x", "A0000000000" + face},
+		{"should preserve A before a continuation", "x: \"A\\\n  00000000000" + pair + "\"", "x", "A00000000000" + face},
 		{"should decode after all ASCII letters", `about: "` + alphabet + ` \uD83D\uDE00"`, "about", alphabet + " " + face},
 		{"should decode after all ASCII letters in a comment", "# " + alphabet + "\n" + `about: "\uD83D\uDE00"`, "about", face},
 		{"should skip literal and escaped fallback letters", `about: "` + alphabet + ` 一00000000000\u4E0100000000000 \uD83D\uDE00"`, "about", alphabet + " 一00000000000丁00000000000 " + face},
