@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 )
 
@@ -24,44 +23,9 @@ type (
 	Report func(Tightened)
 )
 
-func Parent(path string) string {
-	if !strings.Contains(path, "..") {
-		return filepath.Dir(path)
-	}
-	switch last := strings.LastIndexByte(path, '/'); last {
-	case -1:
-		return "."
-	case 0:
-		return "/"
-	default:
-		return path[:last]
-	}
-}
-
-func ChildPath(dir, name string) string {
-	if !strings.Contains(dir, "..") {
-		return filepath.Join(dir, name)
-	}
-	return dir + "/" + name
-}
-
-func AbsolutePath(path string) (string, error) {
-	if !strings.Contains(path, "..") {
-		return filepath.Abs(path)
-	}
-	if filepath.IsAbs(path) {
-		return path, nil
-	}
-	dir, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-	return dir + "/" + path, nil
-}
-
 func CreateParent(path string, report Report) error {
-	parent := Parent(path)
-	dir, err := AbsolutePath(parent)
+	parent := filepath.Dir(path)
+	dir, err := filepath.Abs(parent)
 	if err != nil {
 		return &FolderError{Path: parent, Err: err}
 	}
@@ -91,7 +55,7 @@ func CreateParent(path string, report Report) error {
 }
 
 func makeFolder(dir string) error {
-	parent := Parent(dir)
+	parent := filepath.Dir(dir)
 	if parent != dir {
 		if _, err := os.Stat(parent); errors.Is(err, fs.ErrNotExist) {
 			if err := makeFolder(parent); err != nil {
@@ -119,7 +83,7 @@ func makeFolder(dir string) error {
 }
 
 func RequireWritableFolder(dir string) error {
-	path, err := AbsolutePath(dir)
+	path, err := filepath.Abs(dir)
 	if err != nil {
 		return &FolderError{Path: dir, Err: err}
 	}
@@ -134,7 +98,7 @@ func RequireWritableFolder(dir string) error {
 			}
 			return nil
 		}
-		parent := Parent(path)
+		parent := filepath.Dir(path)
 		if parent == path {
 			return &FolderError{Path: path, Err: err}
 		}

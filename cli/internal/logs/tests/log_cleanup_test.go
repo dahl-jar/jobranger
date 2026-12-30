@@ -103,31 +103,3 @@ func TestShouldIgnoreFailedRemovals(t *testing.T) {
 	wantDay(t, second, "second")
 	wantDay(t, summary, previousLine)
 }
-
-func TestShouldPruneAndLogOnlyInTheLinkedFolder(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-	target := filepath.Join(root, "other", "sub")
-	linked := filepath.Join(root, "other", "logs")
-	outer := filepath.Join(root, "logs")
-	for _, dir := range []string{target, linked, outer} {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	link := filepath.Join(root, "link")
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
-	const expired = "2026-12-13.jsonl"
-	putDay(t, linked, expired, "old")
-	putDay(t, outer, expired, "keep")
-	writer := logs.New(link+"/../logs", fixedTime)
-
-	writer.RemoveOldDays()
-
-	wantRetainedDays(t, linked, []string{expired}, nil)
-	wantRetainedDays(t, outer, []string{today}, []string{expired})
-	const want = `{"ts":"2026-12-28T14:15:33\u002B00:00","level":"info","logger":"logs.removeOldDays","event":"logs.pruned","run_id":null,"removed":1,"keep_days":14}` + "\n"
-	wantDay(t, filepath.Join(linked, today), want)
-}

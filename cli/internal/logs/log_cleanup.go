@@ -2,10 +2,9 @@ package logs
 
 import (
 	"os"
+	"path/filepath"
 	"syscall"
 	"time"
-
-	privatefiles "github.com/dahl-jar/jobranger/cli/internal/private-files"
 )
 
 const keepDays = 14
@@ -37,7 +36,7 @@ func removeExpired(dir, name string, cutoff time.Time) bool {
 	if err != nil || date.Year() < 1 || !date.Before(cutoff) {
 		return false
 	}
-	path := privatefiles.ChildPath(dir, name)
+	path := filepath.Join(dir, name)
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return false

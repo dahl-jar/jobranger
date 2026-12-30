@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"sync"
 
 	"github.com/mattn/go-sqlite3"
@@ -94,7 +95,7 @@ func connect(ctx context.Context, path string) (*sql.DB, error) {
 }
 
 func openConnection(ctx context.Context, path, options string) (*sql.DB, error) {
-	absolute, err := privatefiles.AbsolutePath(path)
+	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err
 	}

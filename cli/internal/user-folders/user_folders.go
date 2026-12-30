@@ -2,7 +2,11 @@ package userfolders
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -22,6 +26,10 @@ func Resolve(lookup func(name string) (string, bool)) (Folders, error) {
 	home, ok := lookup("HOME")
 	if !ok || home == "" {
 		return Folders{}, errors.New("home directory unknown, HOME is not set")
+	}
+	home, err := realFolder("HOME", home)
+	if err != nil {
+		return Folders{}, err
 	}
 	configDir, err := folder(lookup, "JOBRANGER_CONFIG_DIR", "XDG_CONFIG_HOME", home, configRoot)
 	if err != nil {
@@ -45,9 +53,44 @@ func folder(lookup func(string) (string, bool), product, xdg, home, fallback str
 	root, ok := lookup(xdg)
 	root = strings.TrimSpace(root)
 	if !ok || !filepath.IsAbs(root) {
-		root = childPath(home, fallback)
+		return childPath(childPath(home, fallback), appName), nil
+	}
+	root, err := realFolder(xdg, root)
+	if err != nil {
+		return "", err
 	}
 	return childPath(root, appName), nil
+}
+
+func realFolder(name, path string) (string, error) {
+	parts := strings.Split(path, "/")
+	if !slices.Contains(parts, "..") {
+		return path, nil
+	}
+	dir := "/"
+	if !filepath.IsAbs(path) {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", name, err)
+		}
+		dir = cwd
+	}
+	for _, part := range parts {
+		if part != ".." {
+			dir = filepath.Join(dir, part)
+			continue
+		}
+		resolved, err := filepath.EvalSymlinks(dir + "/.")
+		switch {
+		case err == nil:
+			dir = filepath.Dir(resolved)
+		case errors.Is(err, fs.ErrNotExist):
+			dir = filepath.Dir(dir)
+		default:
+			return "", fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	return dir, nil
 }
 
 func childPath(dir, name string) string {

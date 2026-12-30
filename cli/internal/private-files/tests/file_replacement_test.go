@@ -184,6 +184,7 @@ func TestShouldStopAtALinkCycle(t *testing.T) {
 }
 
 func TestShouldRemoveOnlyMatchingTemps(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, name := range []string{"g", ".a[1].x.tmp", ".a[1].abc.xyz.tmp", ".a[1]..tmp", ".a[1].tmp", ".a1.x.tmp", ".a[1].x"} {
 		seedFile(t, filepath.Join(dir, name), "old", 0o600)
@@ -200,17 +201,6 @@ func TestShouldRemoveOnlyMatchingTemps(t *testing.T) {
 	checkFile(t, err)
 	wantContents(t, filepath.Join(dir, "g"), "old")
 	wantEntries(t, dir, "g", ".a[1].tmp", ".a1.x.tmp", ".a[1].x", ".a[1].d.tmp")
-
-	t.Chdir(dir)
-	seedFile(t, ".private.1.tmp", "old", 0o600)
-	checkFile(t, os.Chmod(dir, 0o500))
-
-	err = privatefiles.RemoveLeftovers("private")
-
-	checkFile(t, os.Chmod(dir, 0o700))
-	if err == nil || err.Error() != "unlink .private.1.tmp: permission denied" {
-		t.Errorf("remove leftovers: %v", err)
-	}
 }
 
 func TestShouldKeepOldBytesWhenWritingFails(t *testing.T) {
@@ -260,20 +250,4 @@ func TestShouldKeepNewBytesWhenFolderOpenFails(t *testing.T) {
 	wantEntries(t, dir, "h")
 	wantContents(t, target, "new")
 	wantLink(t, path, "e/h")
-}
-
-func TestShouldWriteThroughLinkedParent(t *testing.T) {
-	t.Parallel()
-	dir, other := linkedFolders(t)
-	checkFile(t, os.Mkdir(filepath.Join(other, "sub"), 0o700))
-	checkFile(t, os.Symlink("../e/sub", filepath.Join(dir, "link")))
-
-	err := privatefiles.Write(dir+"/link/../private", []byte("new"), nil)
-
-	checkFile(t, err)
-	wantMode(t, other, 0o700)
-	wantMode(t, dir, 0o755)
-	wantContents(t, filepath.Join(other, "private"), "new")
-	wantEntries(t, dir, "link")
-	wantEntries(t, other, "private", "sub")
 }

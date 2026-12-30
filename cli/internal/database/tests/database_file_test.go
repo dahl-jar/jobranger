@@ -370,22 +370,3 @@ func TestShouldRecoverInterruptedUpgradeSource(t *testing.T) {
 	wantVersion(t, path+backupSuffix, "2")
 	wantVersion(t, path, "5")
 }
-
-func TestShouldOpenThroughLinkedParent(t *testing.T) {
-	t.Parallel()
-	top := t.TempDir()
-	other := filepath.Join(top, "other")
-	empty := filepath.Join(top, "data.db")
-	checkDatabaseError(t, os.MkdirAll(filepath.Join(other, "sub"), 0o700))
-	checkDatabaseError(t, os.Chmod(other, 0o755))
-	checkDatabaseError(t, os.Symlink("other/sub", filepath.Join(top, "link")))
-	checkDatabaseError(t, os.WriteFile(empty, nil, 0o600))
-	checkDatabaseError(t, os.Chmod(empty, 0o644))
-
-	checkDatabaseError(t, openDatabase(t, top+"/link/../data.db").Close())
-
-	wantMode(t, other, 0o700)
-	wantMode(t, empty, 0o644)
-	wantValue(t, len(fileBytes(t, empty)), 0)
-	wantVersion(t, filepath.Join(other, "data.db"), "5")
-}

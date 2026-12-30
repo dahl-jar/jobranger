@@ -2,12 +2,13 @@ package logs
 
 import (
 	"os"
+	"path/filepath"
 
 	privatefiles "github.com/dahl-jar/jobranger/cli/internal/private-files"
 )
 
 func appendLine(dir, name string, line []byte) {
-	path := privatefiles.ChildPath(dir, name)
+	path := filepath.Join(dir, name)
 	if err := privatefiles.CreateParent(path, nil); err != nil {
 		return
 	}
