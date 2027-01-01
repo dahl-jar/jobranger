@@ -21,21 +21,25 @@ func LoadGuidance(path string) (string, error) {
 		}
 	}
 	if err != nil {
-		return "", guidanceError(path, config.Unreadable, "")
+		return "", guidanceError(path, config.Problem{Kind: config.Unreadable})
 	}
 	if !utf8.Valid(content) {
-		return "", guidanceError(path, config.NotUTF8, "")
+		return "", guidanceError(path, config.Problem{Kind: config.NotUTF8})
 	}
 	text := strings.ReplaceAll(string(content), "\ufeff", "")
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
+	if line := unicodetext.PictureLine(text); line != 0 {
+		return "", guidanceError(path, config.Problem{Kind: config.PictureSign, Line: line})
+	}
 	text = unicodetext.TrimSpace(text)
 	if unicodetext.Length(text) > guidanceLimit {
-		return "", guidanceError(path, config.TooLong, strconv.Itoa(guidanceLimit))
+		return "", guidanceError(path, config.Problem{Kind: config.TooLong, Limit: strconv.Itoa(guidanceLimit)})
 	}
 	return text, nil
 }
 
-func guidanceError(path string, kind config.Kind, limit string) error {
-	return &config.InvalidError{Problems: []config.Problem{{Location: filepath.Base(path), Kind: kind, Limit: limit}}}
+func guidanceError(path string, problem config.Problem) error {
+	problem.Location = filepath.Base(path)
+	return &config.InvalidError{Problems: []config.Problem{problem}}
 }

@@ -35,6 +35,7 @@ const (
 	NotDocID
 	ReservedID
 	NotDate
+	PictureSign
 )
 
 var kindNames = [...]string{
@@ -68,6 +69,7 @@ var kindNames = [...]string{
 	NotDocID:         "NotDocID",
 	ReservedID:       "ReservedID",
 	NotDate:          "NotDate",
+	PictureSign:      "PictureSign",
 }
 
 func (kind Kind) String() string {

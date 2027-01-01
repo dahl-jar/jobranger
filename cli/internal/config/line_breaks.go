@@ -54,14 +54,13 @@ type breakCursor struct {
 	lines      []int
 	remaining  []lineBreak
 	firstError int
-	marker     rune
 }
 
-func restoreBreaks(root *yaml.Node, source string, breaks []lineBreak, marker rune) int {
+func restoreBreaks(root *yaml.Node, source string, breaks []lineBreak) int {
 	if len(breaks) == 0 {
 		return 0
 	}
-	cursor := breakCursor{source: []rune(source), lines: []int{0}, remaining: breaks, marker: marker}
+	cursor := breakCursor{source: []rune(source), lines: []int{0}, remaining: breaks}
 	for i, char := range cursor.source {
 		if char == '\n' {
 			cursor.lines = append(cursor.lines, i+1)
@@ -104,7 +103,7 @@ func (cursor *breakCursor) restore(node *yaml.Node) {
 	if len(cursor.remaining) == 0 || cursor.remaining[0].offset >= end {
 		return
 	}
-	span := breakSpan(cursor.source, start, end, node, cursor.marker)
+	span := breakSpan(cursor.source, start, end, node)
 	for len(cursor.remaining) > 0 && cursor.remaining[0].offset < end {
 		item := cursor.remaining[0]
 		if !span.allowedBreak(cursor.source, item) && cursor.firstError == 0 {
@@ -205,21 +204,12 @@ type scalarSpan struct {
 	first          int
 }
 
-func hasMarker(text []rune, marker rune) bool {
-	for i, char := range text {
-		if char == marker && i+1 < len(text) && markerDigit(text[i+1]) {
-			return true
-		}
-	}
-	return false
-}
-
-func breakSpan(source []rune, start, end int, node *yaml.Node, marker rune) scalarSpan {
+func breakSpan(source []rune, start, end int, node *yaml.Node) scalarSpan {
 	text := source[start:end]
 	span := scalarSpan{
 		plain: node.Style&^yaml.TaggedStyle == 0,
 		blocked: node.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 || slices.Contains(text, '\n') ||
-			node.Style&yaml.DoubleQuotedStyle != 0 && (slices.Contains(text, '\\') || hasMarker(text, marker)),
+			node.Style&yaml.DoubleQuotedStyle != 0 && slices.Contains(text, '\\'),
 		first: start,
 	}
 	for span.first < end && strings.ContainsRune(masks, source[span.first]) {

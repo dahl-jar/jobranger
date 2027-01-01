@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v4"
+
+	unicodetext "github.com/dahl-jar/jobranger/cli/internal/unicode-text"
 )
 
 const maxDepth = 32
@@ -55,21 +57,47 @@ func loaderText(text string) string {
 }
 
 func document(text, fileName string) (*yaml.Node, []Problem) {
+	root, problems := parseDocument(text, fileName)
+	if root == nil && len(problems) != 0 {
+		return nil, problems
+	}
+	line := unicodetext.PictureLine(text)
+	if line == 0 && root != nil {
+		line = decodedPictureLine(root)
+	}
+	if line != 0 {
+		return root, []Problem{{Location: fileName, Kind: PictureSign, Line: line}}
+	}
+	return root, problems
+}
+
+func decodedPictureLine(node *yaml.Node) int {
+	if node.Kind == yaml.ScalarNode && unicodetext.PictureLine(node.Value) != 0 {
+		return node.Line
+	}
+	for _, child := range node.Content {
+		if line := decodedPictureLine(child); line != 0 {
+			return line
+		}
+	}
+	return 0
+}
+
+func parseDocument(text, fileName string) (*yaml.Node, []Problem) {
 	invalid := func(line int) (*yaml.Node, []Problem) {
 		return nil, []Problem{{Location: fileName, Kind: NotYAML, Line: line}}
 	}
 	if line := controlLine(text); line != 0 {
 		return invalid(line)
 	}
-	original, breaks := maskedText(loaderText(text))
-	source, markers := combineEscapes(original)
+	source, breaks := maskedText(loaderText(text))
 	loader, err := yaml.NewLoader(strings.NewReader(source))
 	if err != nil {
 		return nil, []Problem{loadProblem(err, fileName, source)}
 	}
 	var first, second yaml.Node
 	if err := loader.Load(&first); errors.Is(err, io.EOF) {
-		if line := restoreBreaks(nil, source, breaks, markers.letter); line != 0 {
+		if line := restoreBreaks(nil, source, breaks); line != 0 {
 			return invalid(line)
 		}
 		return nil, nil
@@ -77,8 +105,7 @@ func document(text, fileName string) (*yaml.Node, []Problem) {
 		return nil, []Problem{loadProblem(err, fileName, source)}
 	}
 	root := first.Content[0]
-	misplaced := restoreBreaks(root, source, breaks, markers.letter)
-	markers.restore(root)
+	misplaced := restoreBreaks(root, source, breaks)
 	var problems []Problem
 	if fatal := walk(root, "", fileName, 0, &problems); fatal != nil {
 		return nil, []Problem{*fatal}

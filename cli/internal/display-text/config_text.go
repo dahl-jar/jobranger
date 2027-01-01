@@ -46,6 +46,7 @@ var reasons = [...]struct{ english, norwegian string }{
 	config.SMTPURLMissing:   {"email goes through SMTP but no SMTP server (smtp_url) is set", "e-post går via SMTP, men ingen SMTP-server (smtp_url) er satt"},
 	config.AliasUsed:        {"uses an alias (*name), which the config file does not allow", "bruker et alias (*navn), som ikke er tillatt i oppsettsfilen"},
 	config.DuplicateKey:     {"appears more than once", "står mer enn én gang"},
+	config.PictureSign:      {"has an emoji or picture sign, write text only", "har en emoji eller et bildetegn, skriv bare tekst"},
 	config.NotUTF8:          {"is not UTF-8 text", "er ikke UTF-8-tekst"},
 	config.Unreadable:       {"could not be read", "kunne ikke leses"},
 	config.NotEvidenceID:    {"is not an id of 2 to 40 lowercase letters, digits or _ that starts with a letter", "er ikke en id på 2 til 40 små bokstaver, sifre eller _ som starter med en bokstav"},
@@ -92,7 +93,7 @@ func (texts Settings) Problem(problem config.Problem) string {
 		config.Unreadable:
 		reason := reasons[problem.Kind]
 		return message(reason.english, reason.norwegian)
-	case config.AliasUsed:
+	case config.AliasUsed, config.PictureSign:
 		reason := reasons[problem.Kind]
 		if problem.Line == 0 {
 			return message(reason.english, reason.norwegian)

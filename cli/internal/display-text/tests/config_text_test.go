@@ -32,6 +32,7 @@ var configCases = []struct {
 	{"should report a forbidden alias", config.AliasUsed, "config.yaml: uses an alias (*name), which the config file does not allow", "config.yaml: bruker et alias (*navn), som ikke er tillatt i oppsettsfilen"},
 	{"should report a duplicate key", config.DuplicateKey, "config.yaml: appears more than once", "config.yaml: står mer enn én gang"},
 	{"should report the invalid YAML line", config.NotYAML, "config.yaml: is not valid YAML (line 7)", "config.yaml: er ikke gyldig YAML (linje 7)"},
+	{"should locate a picture sign", config.PictureSign, "config.yaml: has an emoji or picture sign, write text only (line 7)", "config.yaml: har en emoji eller et bildetegn, skriv bare tekst (linje 7)"},
 	{"should report invalid UTF-8", config.NotUTF8, "config.yaml: is not UTF-8 text", "config.yaml: er ikke UTF-8-tekst"},
 	{"should report an unreadable file", config.Unreadable, "config.yaml: could not be read", "config.yaml: kunne ikke leses"},
 	{"should report a long value", config.TooLong, "config.yaml: is longer than 1200 characters", "config.yaml: er lengre enn 1200 tegn"},
@@ -51,7 +52,7 @@ func TestShouldFormatConfigProblems(t *testing.T) {
 			t.Run(tc.name+" in "+string(language), func(t *testing.T) {
 				t.Parallel()
 				problem := config.Problem{Location: "config.yaml", Kind: tc.kind, Allowed: []string{"nb", "en"}}
-				if tc.kind == config.NotYAML {
+				if tc.kind == config.NotYAML || tc.kind == config.PictureSign {
 					problem.Line = 7
 				}
 				problem.Limit = map[config.Kind]string{config.TooLong: "1200", config.TooMany: "10"}[tc.kind]

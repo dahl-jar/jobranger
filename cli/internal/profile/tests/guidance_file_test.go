@@ -37,19 +37,22 @@ func TestShouldRejectInvalidGuidance(t *testing.T) {
 		name, path string
 		kind       config.Kind
 		limit      string
+		line       int
 	}{
-		{"should reject a directory", directory, config.Unreadable, ""},
-		{"should reject a file as parent", filepath.Join(parent, guidanceFile), config.Unreadable, ""},
-		{"should reject a link to a missing file", link, config.Unreadable, ""},
-		{"should reject malformed guidance", writeFile(t, guidanceFile, "\xc3("), config.NotUTF8, ""},
-		{"should reject overlong guidance", writeFile(t, guidanceFile, letters(12001)), config.TooLong, "12000"},
+		{"should reject a directory", directory, config.Unreadable, "", 0},
+		{"should reject a file as parent", filepath.Join(parent, guidanceFile), config.Unreadable, "", 0},
+		{"should reject a link to a missing file", link, config.Unreadable, "", 0},
+		{"should reject malformed guidance", writeFile(t, guidanceFile, "\xc3("), config.NotUTF8, "", 0},
+		{"should count blank lines", writeFile(t, guidanceFile, "\n\n\U0001F600"), config.PictureSign, "", 3},
+		{"should count CRLF once", writeFile(t, guidanceFile, "\r\n\r\n\U0001F600"), config.PictureSign, "", 3},
+		{"should reject overlong guidance", writeFile(t, guidanceFile, letters(12001)), config.TooLong, "12000", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			got, err := profile.LoadGuidance(tc.path)
 
-			checkCandidateProblems(t, err, config.Problem{Location: guidanceFile, Kind: tc.kind, Limit: tc.limit})
+			checkCandidateProblems(t, err, config.Problem{Location: guidanceFile, Kind: tc.kind, Limit: tc.limit, Line: tc.line})
 			if got != "" {
 				t.Errorf("invalid guidance = %q, want empty", got)
 			}

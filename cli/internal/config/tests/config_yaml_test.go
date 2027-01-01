@@ -20,6 +20,7 @@ func TestShouldKeepFirstLanguage(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, text, want string }{
 		{"should prefer first language despite field errors", "language: nb\nlanguage: en\nmodel: {provider: other}", "nb"},
+		{"should keep language despite an emoji", "language: nb\n# \U0001F600", "nb"},
 		{"should read language below YAML version", "%YAML 1.2\n---\nlanguage: nb", "nb"},
 		{"should read language after NEL", "note: a\u0085b\nlanguage: nb", "nb"},
 		{"should read language after LS", "note: a\u2028b\nlanguage: nb", "nb"},
@@ -105,8 +106,6 @@ func TestShouldKeepPrintableText(t *testing.T) {
 	for _, tc := range []struct{ name, path, want string }{
 		{"should preserve printable boundaries", "~\u00a0\ufffd\U00010000", "~\u00a0\ufffd\U00010000"},
 		{"should keep quoted tab", "'a\tb'", "a\tb"},
-		{"should decode a pair in a path", `"a\uD83D\uDE00"`, "a\U0001F600"},
-		{"should keep supplementary character", "a\U0001F600", "a\U0001F600"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -136,6 +135,10 @@ func TestShouldStopAtFatalProblem(t *testing.T) {
 		name, text string
 		problem    config.Problem
 	}{
+		{"should reject a picture in a value", "profile:\n  path: a\U0001F600", config.Problem{Location: fileName, Kind: config.PictureSign, Line: 2}},
+		{"should reject a comment alone", "# \U0001F600", config.Problem{Location: fileName, Kind: config.PictureSign, Line: 1}},
+		{"should reject a picture in a key", "\U0001F600: x", config.Problem{Location: fileName, Kind: config.PictureSign, Line: 1}},
+		{"should reject an escaped picture", "profile:\n  path: \"\\U0001F600\"", config.Problem{Location: fileName, Kind: config.PictureSign, Line: 2}},
 		{"should replace duplicates with alias", "a: &one 1\na: 2\nb: [*one]", config.Problem{Location: "b.0", Kind: config.AliasUsed}},
 		{"should locate fault below YAML version", "%YAML 1.2\n---\nprofile: {path: cv}\nmodel: [\n", config.Problem{Location: fileName, Kind: config.NotYAML, Line: 5}},
 		{"should reject YAML 1.4", "%YAML 1.4\n---\nprofile: {path: cv}", config.Problem{Location: fileName, Kind: config.NotYAML, Line: 1}},
@@ -205,6 +208,7 @@ var invalidProfiles = []struct {
 	{"should report an alias for x: *æ", "y: yes\nx: *æ", config.Problem{Location: profileName, Kind: config.AliasUsed, Line: 2}},
 	{"should reject *", "y: yes\nx: *", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
 	{"should reject * x", "y: yes\nx: * x", config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
+	{"should reject a surrogate pair in double quotes", "# profile\n" + `summary: "\uD83D\uDE00"`, config.Problem{Location: profileName, Kind: config.NotYAML, Line: 2}},
 	{"should reject empty document", "", config.Problem{Location: profileName, Kind: config.NotSection}},
 	{"should reject root list", "[]", config.Problem{Location: profileName, Kind: config.NotSection}},
 	{"should report duplicate before unknown key", "x: a\nx: b", config.Problem{Location: "x", Kind: config.DuplicateKey}},
