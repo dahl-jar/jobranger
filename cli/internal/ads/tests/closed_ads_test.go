@@ -105,9 +105,11 @@ func TestShouldReopenListedAdsAcrossSources(t *testing.T) {
 
 func TestShouldCloseMissingFinnAdsInWindow(t *testing.T) {
 	t.Parallel()
-	fixture := writeStore(t, writeID, blockedID, thirdFinn, otherSource, "finn:5")
+	const unlistedPublished = "UPDATE ads SET category_listed=0, published=? WHERE id=?"
+	fixture := writeStore(t, writeID, blockedID, thirdFinn, otherSource, "finn:5", "finn:6")
 	fixture.seed(t, writeID, unlistedRow)
-	fixture.seed(t, blockedID, "UPDATE ads SET category_listed=0, published=? WHERE id=?", hourLater)
+	fixture.seed(t, "finn:6", unlistedPublished, hourLater)
+	fixture.seed(t, blockedID, unlistedPublished, "2026-10-05T11:00:00.120001+00:00")
 	fixture.seed(t, "finn:5", filledRow, closingDay)
 	window := writeTime(1)
 	fixture.closure(blockedID, 0, seenAt, "removed")

@@ -297,18 +297,33 @@ func TestShouldSelectDueLinks(t *testing.T) {
 
 func TestShouldLimitPendingLinks(t *testing.T) {
 	t.Parallel()
-	addresses := make([]string, 61)
-	for i := range addresses {
-		addresses[i] = fmt.Sprintf("/%d", i+1)
-	}
-	store, records := pendingStore(t, addresses...)
+	for scenario, pattern := range map[string]string{"skipped": "/%d", "active": "https://jobs%d.example/", "busy": "https://jobs.example/%d"} {
+		addresses := make([]string, 61)
+		pages := make([]page, 61)
+		for i := range addresses {
+			pages[i].code = 200
+			addresses[i] = fmt.Sprintf(pattern, i+1)
+		}
+		var paths []string
+		want := map[string]int{scenario: 60}
+		if scenario == "busy" {
+			addresses[60] = "https://older.example/61"
+			pages[0] = page{code: 429, retryAfter: "120"}
+			want = map[string]int{"unknown": 1, "active": 1}
+		}
+		store, records := pendingStore(t, addresses...)
 
-	counts, err := applylinks.UpdatePending(t.Context(), nil, store, now, targets)
+		counts, err := applylinks.UpdatePending(t.Context(), scriptedClient(&paths, pages...), store, now, targets)
 
-	if err != nil || !maps.Equal(counts, map[string]int{"skipped": 60}) {
-		t.Fatalf("%v: %v", counts, err)
+		if err != nil || !maps.Equal(counts, want) {
+			t.Fatalf("%s: %v, want %v: %v", scenario, counts, want, err)
+		}
+		if scenario == "busy" {
+			wantRow(t, records, 61, "active", storedTime)
+		} else {
+			wantRow(t, records, 61, "", "")
+		}
 	}
-	wantRow(t, records, 61, "", "")
 }
 
 func TestShouldStopBeforeSelection(t *testing.T) {

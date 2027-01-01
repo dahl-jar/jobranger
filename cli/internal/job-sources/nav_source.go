@@ -96,7 +96,7 @@ func (run *navRun) queue(changes []navChange) []string {
 		run.batch.Active[change.ID] = change.Active
 		if !change.Active {
 			run.failed.remove(change.ID)
-		} else if change.Wanted {
+		} else if change.Wanted || run.input.KnownIDs[change.ID] {
 			wanted[change.ID] = true
 			ids = append(ids, change.ID)
 		}

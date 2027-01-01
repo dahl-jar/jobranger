@@ -16,6 +16,7 @@ import (
 
 const (
 	pendingLimit = 60
+	allDueLinks  = -1
 	recheckAge   = 7 * 24 * time.Hour
 	linkTimeout  = 30 * time.Second
 	busyWait     = 10 * time.Second
@@ -167,7 +168,7 @@ func UpdatePending(
 		ctx,
 		now,
 		now.Add(-recheckAge),
-		pendingLimit,
+		allDueLinks,
 		targets,
 	)
 	if err != nil {
@@ -175,6 +176,7 @@ func UpdatePending(
 	}
 
 	counts := make(map[string]int)
+	remaining := pendingLimit
 	for _, ad := range pending {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -187,6 +189,10 @@ func UpdatePending(
 
 		if status != "" {
 			counts[status]++
+			remaining--
+			if remaining == 0 {
+				break
+			}
 		}
 	}
 

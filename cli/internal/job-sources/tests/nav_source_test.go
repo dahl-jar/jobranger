@@ -27,19 +27,21 @@ func TestShouldStartThirtyDaysBack(t *testing.T) {
 
 func TestShouldRecoverMissingPage(t *testing.T) {
 	t.Parallel()
-	for _, position := range []string{navFirst, "https://other.example.test/p"} {
-		site := navSetup(t, navPage(navSecond, "", navItem(navA)))
+	baker := func(id string) string { return strings.Replace(navItem(id), "Utvikler", "Baker", 1) }
+	for position, paths := range map[string][]string{
+		navFirst:                       {navFirst, navRoot, navEntry + navB, navEntry + navA},
+		"https://other.example.test/p": {navRoot, navEntry + navB, navEntry + navA},
+	} {
+		site := navSetup(t, navPage(navSecond, "", baker(navB), baker(navC), navItem(navA)))
 		site.input.Places = map[string]string{"nav_position": position, "nav_marker": navA + navFirstTime}
+		site.input.KnownIDs["nav:"+navB] = true
 		site.statuses[navFirst] = 404
-
-		outcome := site.read(t)
-
-		paths := []string{navRoot, navEntry + navA}
-		if position == navFirst {
-			paths = append([]string{navFirst}, paths...)
-		}
+		batch := navBatch(t, site.read(t), navA)
 		site.wantPaths(t, paths...)
-		navPlaces(t, navBatch(t, outcome, navA), navSecond, navA+navFirstTime, "{}")
+		navPlaces(t, batch, navSecond, navA+navFirstTime, "{}")
+		if len(batch.Updated) != 1 || batch.Updated[0].ID != "nav:"+navB {
+			t.Error(batch.Updated)
+		}
 	}
 }
 
