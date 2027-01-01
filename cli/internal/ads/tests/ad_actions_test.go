@@ -14,14 +14,12 @@ import (
 func actionStore(t *testing.T, extraIDs ...string) (*ads.Store, *database.Database, time.Time) {
 	t.Helper()
 	now := readCutoff()
-	store, db := newStore(t, now)
 	ids := []string{"finn:1", "finn:2", "finn:3", "finn:4", "finn:5", "finn:6"}
-	for _, id := range append(ids, extraIDs...) {
-		putAd(t, db, id, storedCutoff)
-	}
-	execute(t, db, "UPDATE ads SET published = '2026-10-01', description = 'x', label = 'mid', summary = 'S', requires_master = 1, is_programming_job = 0, display_title = 'G', role_type = 'backend'")
-	execute(t, db, `UPDATE ads SET technologies = '["Go"]', requirements = '["B"]', assessment = '{}', apply_url = 'U', apply_checked_at = '2026-10-09T08:00:00+00:00', republished = 1, closed_at = '2026-10-07', first_classified_at = '2026-10-09T12:00:00+00:00', assessment_version = 'v2'`)
-	execute(t, db, "INSERT INTO ad_actions (ad_id, action, at) VALUES ('finn:1','show_anyway',?1), ('finn:2','show_anyway',?1), ('finn:3','show_anyway',?1), ('finn:4','show_anyway',?1)", storedCutoff)
+	store, db := newStore(t, now, append(ids, extraIDs...)...)
+	fillStoredFields(t, db)
+	execute(t, db, "UPDATE ads SET deadline=NULL, apply_status=NULL")
+	execute(t, db, `INSERT INTO ad_actions (ad_id, action, at) VALUES
+ ('finn:1','show_anyway',?1), ('finn:2','show_anyway',?1), ('finn:3','show_anyway',?1), ('finn:4','show_anyway',?1)`, storedCutoff)
 	execute(t, db, "INSERT INTO ad_actions (ad_id, action, at) VALUES ('finn:1','applied',?1), ('finn:2','skipped',?1), ('finn:3','not_for_me',?1)", storedCutoff)
 	return store, db, now
 }
@@ -50,8 +48,7 @@ func TestShouldSkipFiltersForExplicitActions(t *testing.T) {
 		visited = append(visited, ad.ID)
 		return ad.ID == "finn:6"
 	})
-	requireReadSuccess(t, err)
-	checkAds(t, store, kept, "finn:6", "finn:4", "finn:6")
+	checkAds(t, store, kept, err, "finn:6", "finn:4", "finn:6")
 	if want := []string{"finn:6", "finn:5", "finn:6"}; !slices.Equal(visited, want) {
 		t.Errorf("filtered IDs = %v, want %v", visited, want)
 	}
@@ -68,8 +65,7 @@ func TestShouldExcludeDismissedAdsFromReports(t *testing.T) {
 	execute(t, db, "UPDATE ads SET deadline = '2026-10-08' WHERE id = 'finn:12'")
 
 	items, err := store.Reportable(t.Context(), now, func(ad ads.Ad) bool { return ad.ID != "finn:5" })
-	requireReadSuccess(t, err)
-	checkAds(t, store, items, "finn:10", "finn:11", "finn:4", "finn:6")
+	checkAds(t, store, items, err, "finn:10", "finn:11", "finn:4", "finn:6")
 }
 
 func TestShouldRejectUnknownActions(t *testing.T) {

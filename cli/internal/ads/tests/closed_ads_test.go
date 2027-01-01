@@ -16,7 +16,7 @@ const (
 
 func (fixture *writeFixture) seed(t *testing.T, id, query string, values ...any) {
 	t.Helper()
-	setColumns(t, fixture.db, query, append(values, id)...)
+	execute(t, fixture.db, query, append(values, id)...)
 	fixture.want[id] = storedRow(t, fixture.db, id)
 }
 
@@ -184,4 +184,34 @@ func TestShouldUndoListingWhenRemovalFails(t *testing.T) {
 	err := fixture.SyncFinnActive(t.Context(), []string{writeID}, nil, nil)
 
 	fixture.checkRollback(t, err, "sync finn ads", 1)
+}
+
+func TestShouldKeepFirstClosureWhenLinkExpires(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		removed bool
+	}{
+		{"should close active ad", false},
+		{"should keep removal", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fixture := writeStore(t, writeID)
+			if tc.removed {
+				fixture.seed(t, writeID, removedRow, seenAt)
+			}
+			want := fixture.want[writeID]
+			if !tc.removed {
+				want["closed_at"], want["closed_reason"] = hourLater, "filled"
+			}
+			for i, at := range []string{hourLater, twoHoursLater} {
+				want["apply_status"], want["apply_checked_at"] = "expired", at
+
+				err := fixture.SetApplyStatus(t.Context(), writeID, "expired", writeTime(i+1))
+
+				fixture.check(t, 0, err)
+			}
+		})
+	}
 }

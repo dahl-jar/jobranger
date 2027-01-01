@@ -3,6 +3,14 @@ SET title = $title,
     company = $company,
     location = $location,
     description = $description,
+    closed_at = CASE
+        WHEN closed_reason = 'deadline' AND deadline IS NOT $deadline THEN NULL
+        WHEN closed_reason = 'filled' AND apply_url IS NOT $apply_url THEN NULL
+        ELSE closed_at END,
+    closed_reason = CASE
+        WHEN closed_reason = 'deadline' AND deadline IS NOT $deadline THEN NULL
+        WHEN closed_reason = 'filled' AND apply_url IS NOT $apply_url THEN NULL
+        ELSE closed_reason END,
     deadline = $deadline,
     url = $url,
     apply_status = CASE WHEN apply_url IS $apply_url THEN apply_status END,

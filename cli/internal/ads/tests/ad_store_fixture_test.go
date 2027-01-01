@@ -18,9 +18,12 @@ func requireReadSuccess(t *testing.T, err error) {
 	}
 }
 
-func newStore(t *testing.T, now time.Time) (*ads.Store, *database.Database) {
+func newStore(t *testing.T, now time.Time, ids ...string) (*ads.Store, *database.Database) {
 	t.Helper()
 	db := openAdDatabase(t)
+	for _, id := range ids {
+		putAd(t, db, id, storedCutoff)
+	}
 	return ads.NewStore(db, func() time.Time { return now }), db
 }
 
@@ -66,8 +69,9 @@ func execute(t *testing.T, db *database.Database, query string, arguments ...any
 	}
 }
 
-func checkAds(t *testing.T, store *ads.Store, items []ads.Ad, wantIDs ...string) {
+func checkAds(t *testing.T, store *ads.Store, items []ads.Ad, err error, wantIDs ...string) {
 	t.Helper()
+	requireReadSuccess(t, err)
 	if len(items) != len(wantIDs) || (len(items) == 0 && items != nil) {
 		t.Fatalf("got %#v, want IDs %v", items, wantIDs)
 	}

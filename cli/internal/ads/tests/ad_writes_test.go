@@ -2,6 +2,7 @@ package adstests
 
 import (
 	"errors"
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -10,18 +11,6 @@ import (
 
 	"github.com/dahl-jar/jobranger/cli/internal/ads"
 )
-
-func suppliedAd(id string) ads.Ad {
-	ad := sampleAd(id)
-	ad.Title, ad.Company, ad.URL = "Go  Developer", "Acme ASA", "/job"
-	ad.Published, ad.Deadline, ad.Description = new(seenAt), new("2026-10-04"), new("old")
-	ad.Label, ad.Summary, ad.DisplayTitle, ad.RoleType = new("mid"), new("brief"), new("Dev"), new("backend")
-	ad.RequiresMaster, ad.IsProgrammingJob, ad.Republished = true, new(true), true
-	ad.Technologies, ad.Requirements = []string{"Go", "<&>"}, []string{"Ø"}
-	ad.Assessment, ad.AssessmentVersion = new(`{"a": 1}`), new("v1")
-	ad.ApplyURL, ad.ApplyStatus, ad.ApplyCheckedAt = new("/old"), new("unknown"), new("2026-10-04T12:00:00+02:00")
-	return ad
-}
 
 func TestShouldSaveSuppliedAdFields(t *testing.T) {
 	t.Parallel()
@@ -42,7 +31,10 @@ func TestShouldSaveSuppliedAdFields(t *testing.T) {
 				ad.Title, ad.Company, ad.URL = "Go  Developer", "Acme ASA", "/job"
 				ad.Technologies = nil
 				want := fixture.want[writeID]
-				for _, key := range []string{"published", "deadline", "description", "label", "summary", "is_programming_job", "display_title", "role_type", "assessment", "apply_url", "apply_status", "apply_checked_at", "assessment_version"} {
+				for _, key := range []string{
+					"published", "deadline", "description", "label", "summary", "is_programming_job", "display_title",
+					"role_type", "assessment", "apply_url", "apply_status", "apply_checked_at", "assessment_version",
+				} {
 					want[key] = nil
 				}
 				want["republished"], want["requires_master"], want["technologies"], want["requirements"] = int64(0), int64(0), "[]", "[]"
@@ -63,8 +55,7 @@ func TestShouldSaveSuppliedAdFields(t *testing.T) {
 
 			got, err := fixture.ByID(t.Context(), []string{writeID})
 
-			requireReadSuccess(t, err)
-			checkAds(t, fixture.Store, got, writeID)
+			checkAds(t, fixture.Store, got, err, writeID)
 			if !reflect.DeepEqual(got[0], ad) {
 				t.Errorf("read %+v, want %+v", got[0], ad)
 			}
@@ -147,36 +138,6 @@ func TestShouldRecordApplicationStatus(t *testing.T) {
 	fixture.check(t, 0, err)
 }
 
-func TestShouldKeepFirstClosureWhenLinkExpires(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name    string
-		removed bool
-	}{
-		{"should close active ad", false},
-		{"should keep removal", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			fixture := writeStore(t, writeID)
-			if tc.removed {
-				fixture.seed(t, writeID, removedRow, seenAt)
-			}
-			want := fixture.want[writeID]
-			if !tc.removed {
-				want["closed_at"], want["closed_reason"] = hourLater, "filled"
-			}
-			for i, at := range []string{hourLater, twoHoursLater} {
-				want["apply_status"], want["apply_checked_at"] = "expired", at
-
-				err := fixture.SetApplyStatus(t.Context(), writeID, "expired", writeTime(i+1))
-
-				fixture.check(t, 0, err)
-			}
-		})
-	}
-}
-
 func TestShouldKeepFirstClassificationTime(t *testing.T) {
 	t.Parallel()
 	fixture := writeStore(t, writeID)
@@ -192,7 +153,10 @@ func TestShouldKeepFirstClassificationTime(t *testing.T) {
 	fixture.check(t, 1, err)
 
 	ad := suppliedAd(writeID)
-	original := ads.Classification{Label: *ad.Label, Summary: ad.Summary, RequiresMaster: true, IsProgrammingJob: true, DisplayTitle: ad.DisplayTitle, RoleType: ad.RoleType, Technologies: ad.Technologies, Requirements: ad.Requirements, Assessment: ad.Assessment}
+	original := ads.Classification{
+		Label: *ad.Label, Summary: ad.Summary, RequiresMaster: true, IsProgrammingJob: true,
+		DisplayTitle: ad.DisplayTitle, RoleType: ad.RoleType, Technologies: ad.Technologies, Requirements: ad.Requirements, Assessment: ad.Assessment,
+	}
 	fixture.want[writeID] = restored
 	restored["label_attempts"], restored["assessment_version"] = int64(0), "v3"
 
@@ -221,18 +185,23 @@ func TestShouldResetOutdatedUnassessedAds(t *testing.T) {
 		active         int
 		reset          bool
 	}{
-		{nil, nil, 1, true}, {new("error"), new("v1"), 1, true}, {new("mid"), new("v1"), 1, false}, {new("error"), new("v2"), 1, false}, {nil, new("v1"), 0, false},
+		{nil, nil, 1, true},
+		{new("error"), new("v1"), 1, true},
+		{new("mid"), new("v1"), 1, false},
+		{new("error"), new("v2"), 1, false},
+		{nil, new("v1"), 0, false},
 	} {
 		fixture.previousReport(t, ids[i])
-		setColumns(t, fixture.db, "UPDATE ads SET label=?,assessment_version=?,active=? WHERE id=?", tc.label, tc.version, tc.active, ids[i])
-		row := storedRow(t, fixture.db, ids[i])
+		fixture.seed(t, ids[i], "UPDATE ads SET label=?,assessment_version=?,active=? WHERE id=?", tc.label, tc.version, tc.active)
+		row := fixture.want[ids[i]]
 		if tc.reset {
-			for _, name := range []string{"label", "summary", "is_programming_job", "display_title", "role_type", "technologies", "requirements", "assessment", "classified_at"} {
+			for _, name := range []string{
+				"label", "summary", "is_programming_job", "display_title", "role_type", "technologies", "requirements", "assessment", "classified_at",
+			} {
 				row[name] = nil
 			}
 			row["requires_master"], row["label_attempts"], row["assessment_version"] = int64(0), int64(0), "v2"
 		}
-		fixture.want[ids[i]] = row
 	}
 
 	err := fixture.ResetUnassessed(t.Context(), "v2")
@@ -330,7 +299,10 @@ func TestShouldReturnWriteErrors(t *testing.T) {
 		{"reset unassessed ads", 0, func(store *ads.Store) error { return store.ResetUnassessed(ctx, "v2") }},
 		{"mark removed finn:2", 1, func(store *ads.Store) error { return store.MarkRemoved(ctx, blockedID) }},
 		{"reopen ad finn:2", 0, func(store *ads.Store) error { return store.Reopen(ctx, blockedID) }},
-		{"close past deadlines", 0, func(store *ads.Store) error { _, err := store.ClosePastDeadline(ctx, writeTime(0)); return err }},
+		{"close past deadlines", 0, func(store *ads.Store) error {
+			_, err := store.ClosePastDeadline(ctx, writeTime(0))
+			return err
+		}},
 	} {
 		t.Run("should report "+tc.operation, func(t *testing.T) {
 			t.Parallel()
@@ -350,43 +322,77 @@ func TestShouldReturnWriteErrors(t *testing.T) {
 	}
 }
 
-func TestShouldReplaceSavedFields(t *testing.T) {
+func TestShouldUpdateSavedFields(t *testing.T) {
 	t.Parallel()
-	fixture := writeStore(t, writeID)
-	want := fixture.previousReport(t, writeID)
-	want["title"], want["company"], want["location"], want["description"] = "T", "C", "L", "D"
-	want["deadline"], want["url"], want["apply_url"], want["dedup_key"] = "2027-02-01", "U", "V", "c:t"
-	want["apply_status"], want["apply_checked_at"] = nil, nil
-	ad := ads.Ad{ID: writeID, Title: "T", Company: "C", Location: "L", Description: new("D"), Deadline: new("2027-02-01"), URL: "U", ApplyURL: new("V")}
+	replacement := ads.Ad{ID: writeID, Title: "T", Company: "C", Location: "L", Description: new("D"), Deadline: new("2027-02-01"), URL: "U", ApplyURL: new("V")}
+	renamed := suppliedAd(writeID)
+	renamed.Title, renamed.ApplyStatus, renamed.ApplyCheckedAt = "Developer", nil, nil
+	for _, tc := range []struct {
+		name     string
+		ad       ads.Ad
+		reported bool
+		want     map[string]any
+	}{
+		{"should replace saved fields", replacement, true, map[string]any{
+			"title": "T", "company": "C", "location": "L", "description": "D", "deadline": "2027-02-01",
+			"url": "U", "apply_url": "V", "dedup_key": "c:t", "apply_status": nil, "apply_checked_at": nil,
+		}},
+		{"should clear removed fields", ads.Ad{ID: writeID}, true, map[string]any{
+			"title": "", "company": "", "location": "", "url": "", "dedup_key": ":",
+			"deadline": nil, "description": nil, "apply_url": nil, "apply_status": nil, "apply_checked_at": nil,
+		}},
+		{"should keep apply status", renamed, false, map[string]any{"title": "Developer", "dedup_key": "acme:developer"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fixture := writeStore(t, writeID)
+			if tc.reported {
+				fixture.previousReport(t, writeID)
+			}
+			maps.Copy(fixture.want[writeID], tc.want)
 
-	err := fixture.Update(t.Context(), ad)
+			err := fixture.Update(t.Context(), tc.ad)
 
-	fixture.check(t, 0, err)
+			fixture.check(t, 0, err)
+		})
+	}
 }
 
-func TestShouldClearRemovedFields(t *testing.T) {
+func TestShouldReopenUpdatedAds(t *testing.T) {
 	t.Parallel()
-	fixture := writeStore(t, writeID)
-	want := fixture.previousReport(t, writeID)
-	want["title"], want["company"], want["location"], want["url"], want["dedup_key"] = "", "", "", "", ":"
-	want["deadline"], want["description"], want["apply_url"] = nil, nil, nil
-	want["apply_status"], want["apply_checked_at"] = nil, nil
+	for _, tc := range []struct {
+		name, reason, link string
+		deadline           *string
+		reopen             bool
+	}{
+		{"should reopen after deadline changes", "deadline", "/old", new("2027-01-31"), true},
+		{"should reopen after deadline removal", "deadline", "/old", nil, true},
+		{"should keep unchanged deadline closed", "deadline", "/new", new("2026-10-04"), false},
+		{"should reopen filled ad with new link", "filled", "/new", new("2026-10-04"), true},
+		{"should keep filled ad with same link closed", "filled", "/old", new("2027-01-31"), false},
+		{"should keep removed ad closed", "removed", "/new", new("2027-01-31"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fixture := writeStore(t, writeID)
+			fixture.seed(t, writeID, "UPDATE ads SET closed_at=?, closed_reason=? WHERE id=?", seenAt, tc.reason)
+			ad := suppliedAd(writeID)
+			ad.Deadline, ad.ApplyURL = tc.deadline, &tc.link
+			want := fixture.want[writeID]
+			want["deadline"], want["apply_url"] = nil, tc.link
+			if tc.deadline != nil {
+				want["deadline"] = *tc.deadline
+			}
+			if tc.link != "/old" {
+				want["apply_status"], want["apply_checked_at"] = nil, nil
+			}
+			if tc.reopen {
+				fixture.closure(writeID, 1, nil, nil)
+			}
 
-	err := fixture.Update(t.Context(), ads.Ad{ID: writeID})
+			err := fixture.Update(t.Context(), ad)
 
-	fixture.check(t, 0, err)
-}
-
-func TestShouldKeepApplyStatus(t *testing.T) {
-	t.Parallel()
-	fixture := writeStore(t, writeID)
-	ad := suppliedAd(writeID)
-	ad.Title = "Developer"
-	ad.ApplyStatus, ad.ApplyCheckedAt = nil, nil
-	want := fixture.want[writeID]
-	want["title"], want["dedup_key"] = "Developer", "acme:developer"
-
-	err := fixture.Update(t.Context(), ad)
-
-	fixture.check(t, 0, err)
+			fixture.check(t, 0, err)
+		})
+	}
 }

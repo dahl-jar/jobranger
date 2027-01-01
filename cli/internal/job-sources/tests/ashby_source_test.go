@@ -53,9 +53,15 @@ func TestShouldEscapeBoardNames(t *testing.T) {
 
 func TestShouldPreferNorwegianCities(t *testing.T) {
 	t.Parallel()
+	withoutAddress := `{"id":"1","title":"Cook","jobUrl":"u","isListed":true}`
 	countryOnly := strings.Replace(ashbyJob, `,"addressLocality":"Oslo"`, "", 1)
 	foreign := strings.Replace(countryOnly, "Norway", "Sweden", 1)
 	for _, tc := range []struct{ name, job, extra, place string }{
+		{"should keep Norway without an address", withoutAddress, `,"location":"Norway"`, "Norway"},
+		{"should use city without an address", withoutAddress, `,"location":"Oslo, Norway"`, "Oslo"},
+		{"should omit foreign location", withoutAddress, `,"location":"London, UK"`, ""},
+		{"should prefer Swedish address over location", foreign, `,"location":"Oslo, Norway"`, ""},
+		{"should use secondary city without an address", foreign, `,"secondaryLocations":[{"location":"Bergen, Norway"}]`, "Bergen"},
 		{"should retain exact cities", ashbyJob, `,"secondaryLocations":[null,{"address":{"addressCountry":"Norge","addressLocality":"Oslo"}},{"address":{"addressCountry":"norway","addressLocality":" oslo "}},{"address":{"addressCountry":"Norge","addressLocality":"Bergen"}}]`, "Oslo, oslo, Bergen"},
 		{"should use the primary label", countryOnly, `,"location":" West "`, "West"},
 		{"should retain country alone", countryOnly, `,"location":" "`, "Norway"},

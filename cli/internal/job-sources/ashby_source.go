@@ -98,12 +98,7 @@ func ashbyPlaces(job jsonvalues.Fields) []string {
 		}
 	}
 	for _, entry := range job.Items("secondaryLocations") {
-		address, _ := entry.Fields("address")
-		postal, nested := address.Fields("postalAddress")
-		if !nested {
-			postal = address
-		}
-		country, locality := ashbyPostal(postal)
+		country, locality := ashbyPlace(entry)
 		if !inNorway(country) {
 			continue
 		}
@@ -122,14 +117,22 @@ func ashbyPlaces(job jsonvalues.Fields) []string {
 
 func ashbyPlace(entry jsonvalues.Fields) (country, city string) {
 	address, _ := entry.Fields("address")
-	postal, _ := address.Fields("postalAddress")
-	return ashbyPostal(postal)
-}
-
-func ashbyPostal(postal jsonvalues.Fields) (country, city string) {
+	postal, nested := address.Fields("postalAddress")
+	if !nested {
+		postal = address
+	}
 	country, _ = postal.Text("addressCountry")
-	city, _ = postal.Text("addressLocality")
-	return strings.TrimSpace(country), strings.TrimSpace(city)
+	if country = strings.TrimSpace(country); country != "" {
+		city, _ = postal.Text("addressLocality")
+		return country, strings.TrimSpace(city)
+	}
+	location, _ := entry.Text("location")
+	lastComma := strings.LastIndex(location, ",")
+	if lastComma < 0 {
+		return strings.TrimSpace(location), ""
+	}
+	city, _, _ = strings.Cut(location, ",")
+	return strings.TrimSpace(location[lastComma+1:]), strings.TrimSpace(city)
 }
 
 func ashbyFallback(job jsonvalues.Fields, primary, fallback string) []string {
