@@ -1,0 +1,340 @@
+{
+  "base": {
+    "linkedin_keywords": [
+      "Software Engineer",
+      "Utvikler",
+      "Systemutvikler",
+      "Developer",
+      "Graduate Software Engineer",
+      "Software Engineer Trainee",
+      "Software Engineering Intern",
+      "Sommerjobb utvikler"
+    ],
+    "nav_styrk": [
+      "2511",
+      "2512",
+      "2514",
+      "2519"
+    ],
+    "nav_categories": [
+      [
+        "it",
+        "utvikling"
+      ]
+    ],
+    "finn_occupations": [
+      "0.23"
+    ],
+    "title_words": [
+      "utvikl",
+      "develop",
+      "systemutvikl",
+      "webutvikl",
+      "apputvikl",
+      "applikasjonsutvikl",
+      "løsningsutvikl",
+      "backendutvikl",
+      "frontendutvikl",
+      "fullstackutvikl",
+      "spillutvikl",
+      "plattformutvikl",
+      "software",
+      "programvare",
+      "programm",
+      "engineer",
+      "ingeniør",
+      "kode",
+      "koding",
+      "integrasjon",
+      "integration",
+      "graduate",
+      "trainee",
+      "nyutdann",
+      "intern",
+      "internship",
+      "praktikant",
+      "sommerjobb",
+      "sommerstudent",
+      "traineeprogram"
+    ]
+  },
+  "generic_words": [
+    "system",
+    "tech",
+    "teknolog",
+    "konsulent",
+    "consultant",
+    "academy",
+    "akademi",
+    "junior"
+  ],
+  "role_nouns": [
+    "utvikler",
+    "programmerer",
+    "developer",
+    "engineer",
+    "ingeniør",
+    "techlead",
+    "tech lead",
+    "tech-lead"
+  ],
+  "non_software_prefixes": [
+    "salgs",
+    "bygg",
+    "elektro",
+    "elektronikk",
+    "prosjekt",
+    "maskin",
+    "bru",
+    "prosess",
+    "forretnings",
+    "organisasjons",
+    "markeds",
+    "eiendoms",
+    "by",
+    "nærings",
+    "kompetanse",
+    "fag",
+    "kunde",
+    "produksjons",
+    "drifts",
+    "service",
+    "vedlikeholds",
+    "anleggs",
+    "miljø",
+    "kvalitets",
+    "konstruksjons",
+    "energi"
+  ],
+  "roles": {
+    "backend": {
+      "linkedin_keywords": [
+        "Backend Developer",
+        "Backendutvikler",
+        "Java Developer",
+        ".NET Developer",
+        "Graduate Backend Developer",
+        "Backend Intern"
+      ],
+      "nav_styrk": [
+        "2512",
+        "2514"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "backend",
+        "java",
+        "kotlin",
+        ".net",
+        "c#",
+        "python",
+        "golang",
+        "api"
+      ]
+    },
+    "frontend": {
+      "linkedin_keywords": [
+        "Frontend Developer",
+        "Frontendutvikler",
+        "React Developer",
+        "Graduate Frontend Developer",
+        "Frontend Intern"
+      ],
+      "nav_styrk": [
+        "2513"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "frontend",
+        "front-end",
+        "react",
+        "angular",
+        "vue",
+        "typescript",
+        "web"
+      ]
+    },
+    "fullstack": {
+      "linkedin_keywords": [
+        "Fullstack Developer",
+        "Full Stack Developer",
+        "Fullstackutvikler",
+        "Graduate Fullstack Developer"
+      ],
+      "nav_styrk": [
+        "2512",
+        "2513"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "fullstack",
+        "full-stack",
+        "full stack"
+      ]
+    },
+    "mobile": {
+      "linkedin_keywords": [
+        "iOS Developer",
+        "Android Developer",
+        "Mobile Developer",
+        "Apputvikler",
+        "Graduate Mobile Developer"
+      ],
+      "nav_styrk": [
+        "2514"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "ios",
+        "android",
+        "mobil",
+        "mobile",
+        "app",
+        "swift",
+        "flutter",
+        "react native"
+      ]
+    },
+    "data_engineering": {
+      "linkedin_keywords": [
+        "Data Engineer",
+        "Dataingeniør",
+        "Analytics Engineer",
+        "Graduate Data Engineer",
+        "Data Engineer Intern"
+      ],
+      "nav_styrk": [
+        "2511",
+        "2521"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "data engineer",
+        "dataingeniør",
+        "data",
+        "etl",
+        "analytics engineer",
+        "dataplattform"
+      ]
+    },
+    "devops_platform": {
+      "linkedin_keywords": [
+        "DevOps Engineer",
+        "Platform Engineer",
+        "Plattformutvikler",
+        "Site Reliability Engineer",
+        "Cloud Engineer",
+        "Graduate Platform Engineer"
+      ],
+      "nav_styrk": [
+        "2522"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "devops",
+        "platform",
+        "plattform",
+        "sre",
+        "cloud",
+        "sky",
+        "kubernetes",
+        "infrastructure",
+        "infrastruktur"
+      ]
+    },
+    "ml_ai": {
+      "linkedin_keywords": [
+        "Machine Learning Engineer",
+        "AI Engineer",
+        "ML Engineer",
+        "Graduate Machine Learning Engineer",
+        "AI Intern"
+      ],
+      "nav_styrk": [
+        "2512",
+        "2519"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "machine learning",
+        "maskinlæring",
+        "ml",
+        "data scientist",
+        "llm",
+        "kunstig intelligens"
+      ]
+    },
+    "embedded": {
+      "linkedin_keywords": [
+        "Embedded Software Engineer",
+        "Embedded Developer",
+        "Firmware Engineer",
+        "Graduate Embedded Engineer"
+      ],
+      "nav_styrk": [
+        "2512",
+        "2152"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "embedded",
+        "innebygd",
+        "firmware",
+        "c++",
+        "rust"
+      ]
+    },
+    "game": {
+      "linkedin_keywords": [
+        "Game Developer",
+        "Spillutvikler",
+        "Unity Developer",
+        "Graduate Game Developer"
+      ],
+      "nav_styrk": [
+        "2513"
+      ],
+      "nav_categories": [],
+      "finn_occupations": [
+        "0.23"
+      ],
+      "title_words": [
+        "game",
+        "spill",
+        "unity",
+        "unreal",
+        "gameplay"
+      ]
+    }
+  },
+  "acronyms": [
+    "IT",
+    "IKT",
+    "AI",
+    "KI"
+  ]
+}

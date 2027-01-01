@@ -272,6 +272,7 @@ func TestShouldLeaveOtherAdsAloneWhenIDIsMissing(t *testing.T) {
 		reads int
 		write func() error
 	}{
+		{0, func() error { return fixture.Update(ctx, ads.Ad{ID: "x"}) }},
 		{0, func() error { return fixture.BumpDescriptionAttempts(ctx, "x") }},
 		{0, func() error { return fixture.SetDescription(ctx, "x", "new", nil) }},
 		{0, func() error { return fixture.SetApplyStatus(ctx, "x", "Expired", writeTime(1)) }},
@@ -318,6 +319,7 @@ func TestShouldReturnWriteErrors(t *testing.T) {
 		reads     int
 		write     func(*ads.Store) error
 	}{
+		{"update ad finn:2", 0, func(store *ads.Store) error { return store.Update(ctx, ads.Ad{ID: blockedID}) }},
 		{"bump description attempts finn:2", 0, func(store *ads.Store) error { return store.BumpDescriptionAttempts(ctx, blockedID) }},
 		{"set description finn:2", 0, func(store *ads.Store) error { return store.SetDescription(ctx, blockedID, "new", nil) }},
 		{"set apply status finn:2", 0, func(store *ads.Store) error { return store.SetApplyStatus(ctx, blockedID, "expired", writeTime(1)) }},
@@ -346,4 +348,45 @@ func TestShouldReturnWriteErrors(t *testing.T) {
 			fixture.checkRollback(t, err, tc.operation, tc.reads)
 		})
 	}
+}
+
+func TestShouldReplaceSavedFields(t *testing.T) {
+	t.Parallel()
+	fixture := writeStore(t, writeID)
+	want := fixture.previousReport(t, writeID)
+	want["title"], want["company"], want["location"], want["description"] = "T", "C", "L", "D"
+	want["deadline"], want["url"], want["apply_url"], want["dedup_key"] = "2027-02-01", "U", "V", "c:t"
+	want["apply_status"], want["apply_checked_at"] = nil, nil
+	ad := ads.Ad{ID: writeID, Title: "T", Company: "C", Location: "L", Description: new("D"), Deadline: new("2027-02-01"), URL: "U", ApplyURL: new("V")}
+
+	err := fixture.Update(t.Context(), ad)
+
+	fixture.check(t, 0, err)
+}
+
+func TestShouldClearRemovedFields(t *testing.T) {
+	t.Parallel()
+	fixture := writeStore(t, writeID)
+	want := fixture.previousReport(t, writeID)
+	want["title"], want["company"], want["location"], want["url"], want["dedup_key"] = "", "", "", "", ":"
+	want["deadline"], want["description"], want["apply_url"] = nil, nil, nil
+	want["apply_status"], want["apply_checked_at"] = nil, nil
+
+	err := fixture.Update(t.Context(), ads.Ad{ID: writeID})
+
+	fixture.check(t, 0, err)
+}
+
+func TestShouldKeepApplyStatus(t *testing.T) {
+	t.Parallel()
+	fixture := writeStore(t, writeID)
+	ad := suppliedAd(writeID)
+	ad.Title = "Developer"
+	ad.ApplyStatus, ad.ApplyCheckedAt = nil, nil
+	want := fixture.want[writeID]
+	want["title"], want["dedup_key"] = "Developer", "acme:developer"
+
+	err := fixture.Update(t.Context(), ad)
+
+	fixture.check(t, 0, err)
 }
