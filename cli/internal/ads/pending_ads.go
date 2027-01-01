@@ -10,12 +10,11 @@ import (
 
 	"github.com/dahl-jar/jobranger/cli/internal/config"
 	"github.com/dahl-jar/jobranger/cli/internal/database"
+	jobroles "github.com/dahl-jar/jobranger/cli/internal/job-roles"
 )
 
 const (
 	descriptionMaxAttempts = 3
-	alwaysIncludedRole     = "general_software"
-	errorLabel             = "error"
 )
 
 var (
@@ -40,15 +39,15 @@ var (
 
 func targetLists(targets config.Targets) (labels, roles string) {
 	var selected []string
-	for _, level := range []string{"junior", "mid", "senior", "lead", "none"} {
+	for _, level := range jobroles.Levels() {
 		if slices.Contains(targets.Limits.Levels, level) {
 			selected = append(selected, level)
 		}
 	}
-	if slices.Contains(targets.Limits.Levels, "none") {
-		selected = append(selected, errorLabel)
+	if slices.Contains(targets.Limits.Levels, jobroles.NoLevel) {
+		selected = append(selected, jobroles.ErrorLabel)
 	}
-	return database.QueryList(selected), database.QueryList(append([]string{alwaysIncludedRole}, targets.Subfields...))
+	return database.QueryList(selected), database.QueryList(append([]string{jobroles.GeneralSoftware}, targets.Subfields...))
 }
 
 func (store *Store) PendingDescriptions(ctx context.Context, skipLabels []string) ([]Ad, error) {

@@ -2,14 +2,8 @@ package ads
 
 import (
 	"strings"
-	"unicode"
 
 	unicodetext "github.com/dahl-jar/jobranger/cli/internal/unicode-text"
-)
-
-const (
-	fileSeparator = '\u001c'
-	unitSeparator = '\u001f'
 )
 
 func DuplicateKey(company, title string) string {
@@ -17,7 +11,7 @@ func DuplicateKey(company, title string) string {
 }
 
 func keyPart(text string) string {
-	words := strings.FieldsFunc(unicodetext.Lower(text), wordSpace)
+	words := strings.FieldsFunc(unicodetext.Lower(text), unicodetext.IsSpace)
 	for len(words) > 0 && companySuffix(words[len(words)-1]) {
 		words = words[:len(words)-1]
 	}
@@ -31,8 +25,4 @@ func companySuffix(word string) bool {
 	default:
 		return false
 	}
-}
-
-func wordSpace(letter rune) bool {
-	return unicode.IsSpace(letter) || letter >= fileSeparator && letter <= unitSeparator
 }

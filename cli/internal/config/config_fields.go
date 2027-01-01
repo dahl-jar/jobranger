@@ -44,7 +44,11 @@ func missing(node *yaml.Node) bool {
 	if node.Kind != yaml.ScalarNode || node.Style&^yaml.TaggedStyle != 0 {
 		return false
 	}
-	switch node.Value {
+	return plainNull(node.Value)
+}
+
+func plainNull(text string) bool {
+	switch text {
 	case "", "~", "null", "Null", "NULL":
 		return true
 	}
@@ -79,12 +83,16 @@ func (parent section) text(key string) *string {
 	return new(node.Value)
 }
 
-func (parent section) required(key string) string {
+func (parent section) requiredValue(key string) *string {
 	if missing(parent.fields[key]) {
 		parent.fail(key, Required)
-		return ""
+		return nil
 	}
-	value := parent.text(key)
+	return parent.text(key)
+}
+
+func (parent section) required(key string) string {
+	value := parent.requiredValue(key)
 	if value == nil {
 		return ""
 	}
@@ -153,12 +161,16 @@ func (parent section) texts(key string, allowed ...string) []string {
 		return nil
 	}
 	values := make([]string, 0, len(nodes))
+	var positions []int
 	for i, node := range nodes {
 		if node.Kind != yaml.ScalarNode || missing(node) {
 			parent.fail(location(key, strconv.Itoa(i)), NotText)
 			continue
 		}
 		values = append(values, node.Value)
+		if len(allowed) != 0 {
+			positions = append(positions, i)
+		}
 	}
 	if len(allowed) == 0 {
 		return values
@@ -166,10 +178,67 @@ func (parent section) texts(key string, allowed ...string) []string {
 	valid := values[:0]
 	for i, value := range values {
 		if !slices.Contains(allowed, value) {
-			parent.fail(location(key, strconv.Itoa(i)), NotChoice, allowed...)
+			parent.fail(location(key, strconv.Itoa(positions[i])), NotChoice, allowed...)
 			continue
 		}
 		valid = append(valid, value)
 	}
 	return valid
+}
+
+type Section struct {
+	base   *section
+	values map[string]*yaml.Node
+}
+
+func (reader *Section) Sections(key string, known ...string) []*Section {
+	path := location(reader.base.path, key)
+	var children []*Section
+	for i, node := range reader.base.list(key) {
+		child := reader.base.open(node, location(path, strconv.Itoa(i)), known...)
+		if child != nil {
+			children = append(children, &Section{base: child, values: reader.values})
+		}
+	}
+	return children
+}
+
+func (reader *Section) Fail(key string, kind Kind, arguments ...string) {
+	if kind != TooLong && kind != TooMany {
+		reader.base.fail(key, kind, slices.Clone(arguments)...)
+		return
+	}
+	problem := Problem{Location: location(reader.base.path, key), Kind: kind}
+	if len(arguments) != 0 {
+		problem.Limit = arguments[0]
+	}
+	*reader.base.problems = append(*reader.base.problems, problem)
+}
+
+func (reader *Section) Err() error {
+	problems := *reader.base.problems
+	if len(problems) == 0 {
+		return nil
+	}
+	snapshot := slices.Clone(problems)
+	for i := range snapshot {
+		snapshot[i].Allowed = slices.Clone(snapshot[i].Allowed)
+	}
+	return &InvalidError{Problems: snapshot}
+}
+
+func (reader *Section) Text(key string) *string {
+	return reader.base.text(key)
+}
+
+func (reader *Section) RequiredText(key string) string {
+	return reader.base.required(key)
+}
+
+func (reader *Section) RequiredContent(key string) string {
+	value := reader.base.requiredValue(key)
+	if value == nil {
+		return ""
+	}
+	return *value
 }

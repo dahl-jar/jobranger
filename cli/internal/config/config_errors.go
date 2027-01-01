@@ -27,56 +27,56 @@ const (
 	NotYAML
 	NotUTF8
 	Unreadable
+	TooLong
+	TooMany
+	NotEvidenceID
+	NotMonth
+	BelowZero
+	NotDocID
+	ReservedID
+	NotDate
+	PictureSign
 )
 
+var kindNames = [...]string{
+	UnknownKey:       "UnknownKey",
+	Required:         "Required",
+	NotBoolean:       "NotBoolean",
+	NotNumber:        "NotNumber",
+	NotText:          "NotText",
+	NotList:          "NotList",
+	NotSection:       "NotSection",
+	NotChoice:        "NotChoice",
+	AmountOutOfRange: "AmountOutOfRange",
+	RunTimeFormat:    "RunTimeFormat",
+	RunTimesTooClose: "RunTimesTooClose",
+	NotOllamaURL:     "NotOllamaURL",
+	NotSMTPURL:       "NotSMTPURL",
+	NotAddress:       "NotAddress",
+	NotSender:        "NotSender",
+	AddressMissing:   "AddressMissing",
+	SMTPURLMissing:   "SMTPURLMissing",
+	AliasUsed:        "AliasUsed",
+	DuplicateKey:     "DuplicateKey",
+	NotYAML:          "NotYAML",
+	NotUTF8:          "NotUTF8",
+	Unreadable:       "Unreadable",
+	TooLong:          "TooLong",
+	TooMany:          "TooMany",
+	NotEvidenceID:    "NotEvidenceID",
+	NotMonth:         "NotMonth",
+	BelowZero:        "BelowZero",
+	NotDocID:         "NotDocID",
+	ReservedID:       "ReservedID",
+	NotDate:          "NotDate",
+	PictureSign:      "PictureSign",
+}
+
 func (kind Kind) String() string {
-	switch kind {
-	case UnknownKey:
-		return "UnknownKey"
-	case Required:
-		return "Required"
-	case NotBoolean:
-		return "NotBoolean"
-	case NotNumber:
-		return "NotNumber"
-	case NotText:
-		return "NotText"
-	case NotList:
-		return "NotList"
-	case NotSection:
-		return "NotSection"
-	case NotChoice:
-		return "NotChoice"
-	case AmountOutOfRange:
-		return "AmountOutOfRange"
-	case RunTimeFormat:
-		return "RunTimeFormat"
-	case RunTimesTooClose:
-		return "RunTimesTooClose"
-	case NotOllamaURL:
-		return "NotOllamaURL"
-	case NotSMTPURL:
-		return "NotSMTPURL"
-	case NotAddress:
-		return "NotAddress"
-	case NotSender:
-		return "NotSender"
-	case AddressMissing:
-		return "AddressMissing"
-	case SMTPURLMissing:
-		return "SMTPURLMissing"
-	case AliasUsed:
-		return "AliasUsed"
-	case DuplicateKey:
-		return "DuplicateKey"
-	case NotYAML:
-		return "NotYAML"
-	case NotUTF8:
-		return "NotUTF8"
-	case Unreadable:
-		return "Unreadable"
+	if kind < UnknownKey || int(kind) >= len(kindNames) {
+		return "Unknown"
 	}
-	return "Unknown"
+	return kindNames[kind]
 }
 
 type Problem struct {
@@ -84,6 +84,7 @@ type Problem struct {
 	Kind     Kind
 	Line     int
 	Allowed  []string
+	Limit    string
 }
 
 type InvalidError struct{ Problems []Problem }

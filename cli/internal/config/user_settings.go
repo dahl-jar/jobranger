@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	jobroles "github.com/dahl-jar/jobranger/cli/internal/job-roles"
 )
 
 type Config struct {
@@ -194,15 +196,15 @@ func expand(path, home string) string {
 }
 
 func (parent section) targets() Targets {
-	result := Targets{Relocate: true, Limits: Limits{Levels: []string{"junior", "mid", "none"}, Years: []string{"0-1", "1-3"}, HideMasters: true}}
+	result := Targets{Relocate: true, Limits: Limits{Levels: []string{jobroles.Junior, jobroles.Mid, jobroles.NoLevel}, Years: []string{jobroles.ZeroToOne, jobroles.OneToThree}, HideMasters: true}}
 	targets := parent.child(targetsKey, subfieldsKey, limitsKey, placesKey, relocateKey)
 	if targets == nil {
 		return result
 	}
-	result.Subfields = targets.texts(subfieldsKey, "backend", "frontend", "fullstack", "mobile", "data_engineering", "devops_platform", "ml_ai", "embedded", "game")
+	result.Subfields = targets.texts(subfieldsKey, jobroles.Roles()...)
 	if limits := targets.child(limitsKey, levelsKey, yearsKey, hideMastersKey); limits != nil {
-		result.Limits.Levels = sorted(limits.texts(levelsKey, "junior", "mid", "senior", "lead", "none"), result.Limits.Levels)
-		result.Limits.Years = sorted(limits.texts(yearsKey, "0-1", "1-3", "3-6", "6+"), result.Limits.Years)
+		result.Limits.Levels = sorted(limits.texts(levelsKey, jobroles.Levels()...), result.Limits.Levels)
+		result.Limits.Years = sorted(limits.texts(yearsKey, jobroles.YearBands()...), result.Limits.Years)
 		result.Limits.HideMasters = limits.flagOrTrue(hideMastersKey)
 	}
 	result.Places = places(targets.texts(placesKey))

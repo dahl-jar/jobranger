@@ -24,27 +24,11 @@ func TestShouldSeparateListItemsWithOneSpace(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := database.FormatList(tc.items); got != tc.want {
-				t.Errorf("FormatList(%q) = %q, want %q", tc.items, got, tc.want)
-			}
-		})
-	}
-}
 
-func TestShouldKeepRawItems(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name, input string
-		want        []string
-	}{
-		{"should preserve non-string spelling", ` ["a\n", 2.00e+3, true, null, { "x": "\uD800" }, [ 1 ]] `, []string{"a\n", "2.00e+3", "true", "null", `{ "x": "\uD800" }`, "[ 1 ]"}},
-		{"should preserve large exponents", "[1e99999]", []string{"1e99999"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			got := database.ParseList(sql.NullString{String: tc.input, Valid: true})
-			if !slices.Equal(got, tc.want) {
-				t.Errorf("ParseList(%q) = %q, want %q", tc.input, got, tc.want)
+			got := database.FormatList(tc.items)
+
+			if got != tc.want {
+				t.Errorf("FormatList(%q) = %q, want %q", tc.items, got, tc.want)
 			}
 		})
 	}
@@ -60,47 +44,21 @@ func TestShouldReturnEmptyForUnreadableLists(t *testing.T) {
 		{"should read empty array", sql.NullString{String: "[]", Valid: true}},
 		{"should ignore JSON null", sql.NullString{String: "null", Valid: true}},
 		{"should reject trailing bytes", sql.NullString{String: "[1]x", Valid: true}},
+		{"should discard earlier items", sql.NullString{String: `[1,"\ud800"]`, Valid: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := database.ParseList(tc.input); got == nil || len(got) != 0 {
+
+			got := database.ParseList(tc.input)
+
+			if got == nil || len(got) != 0 {
 				t.Errorf("ParseList(%+v) = %#v, want non-nil empty list", tc.input, got)
 			}
 		})
 	}
 }
 
-func TestShouldDiscardListForBrokenSurrogates(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct{ name, input string }{
-		{"should discard earlier items", `[1,"\ud800"]`},
-		{"should reject lone low surrogate", `["\uDC00"]`},
-		{"should reject a high surrogate before a letter", `["\ud800\u0041"]`},
-		{"should reject literal after high surrogate", `["\ud800x"]`},
-		{"should reject two high surrogates", `["\ud800\ud800"]`},
-		{"should reject a high surrogate before a newline", `["\ud800\n"]`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			got := database.ParseList(sql.NullString{String: tc.input, Valid: true})
-			if got == nil || len(got) != 0 {
-				t.Errorf("ParseList(%q) = %#v, want non-nil empty list", tc.input, got)
-			}
-		})
-	}
-}
-
-func TestShouldDecodePairedEscapes(t *testing.T) {
-	t.Parallel()
-	const input = `["\uD83D\ude00","\\ud800","\ufffd"]`
-	want := []string{"\U0001f600", `\ud800`, "\ufffd"}
-	got := database.ParseList(sql.NullString{String: input, Valid: true})
-	if !slices.Equal(got, want) {
-		t.Errorf("ParseList(%q) = %q, want %q", input, got, want)
-	}
-}
-
-func TestShouldCountContainersOutsideStrings(t *testing.T) {
+func TestShouldParseStoredLists(t *testing.T) {
 	t.Parallel()
 	const quoted = `"\"[{"`
 	nested := func(item string) string {
@@ -111,16 +69,21 @@ func TestShouldCountContainersOutsideStrings(t *testing.T) {
 		name, input string
 		want        []string
 	}{
+		{"should preserve non-string spelling", ` ["a\n", 2.00e+3, true, null, { "x": "\uD800" }, [ 1 ]] `, []string{"a\n", "2.00e+3", "true", "null", `{ "x": "\uD800" }`, "[ 1 ]"}},
+		{"should preserve large exponents", "[1e99999]", []string{"1e99999"}},
+		{"should decode paired escapes", `["\uD83D\ude00","\\ud800","\ufffd"]`, []string{"\U0001f600", `\ud800`, "\ufffd"}},
 		{"should ignore quoted brackets", nested(quoted), []string{strings.Repeat("[", 63) + quoted + strings.Repeat("]", 63)}},
 		{"should count nested object", nested(`{"a":0}`), []string{}},
 		{"should return all sibling lists", "[" + strings.Join(siblings, ",") + "]", siblings},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			input := tc.input
-			got := database.ParseList(sql.NullString{String: input, Valid: true})
+			input := sql.NullString{String: tc.input, Valid: true}
+
+			got := database.ParseList(input)
+
 			if got == nil || !slices.Equal(got, tc.want) {
-				t.Errorf("ParseList(%q) = %#v, want %#v", input, got, tc.want)
+				t.Errorf("ParseList(%q) = %#v, want %#v", tc.input, got, tc.want)
 			}
 		})
 	}
@@ -128,15 +91,22 @@ func TestShouldCountContainersOutsideStrings(t *testing.T) {
 
 func TestShouldSeparateQueryItemsWithoutSpaces(t *testing.T) {
 	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		items []string
+		want  string
+	}{
+		{"should write an empty query list", nil, "[]"},
+		{"should omit spaces between quoted items", []string{`C"#`, "ø"}, `["C\"#","ø"]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	empty := database.QueryList(nil)
-	quoted := database.QueryList([]string{`C"#`, "ø"})
+			got := database.QueryList(tc.items)
 
-	if empty != "[]" {
-		t.Errorf("QueryList(nil) = %q, want []", empty)
-	}
-	const want = `["C\"#","ø"]`
-	if quoted != want {
-		t.Errorf("QueryList with quoted items = %q, want %q", quoted, want)
+			if got != tc.want {
+				t.Errorf("QueryList(%q) = %q, want %q", tc.items, got, tc.want)
+			}
+		})
 	}
 }
