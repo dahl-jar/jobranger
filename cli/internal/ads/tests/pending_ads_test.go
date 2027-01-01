@@ -10,10 +10,7 @@ import (
 
 func queueStore(t *testing.T, ids ...string) (*ads.Store, *database.Database) {
 	t.Helper()
-	store, db := newStore(t, readCutoff())
-	for _, id := range ids {
-		putAd(t, db, id, storedCutoff)
-	}
+	store, db := newStore(t, readCutoff(), ids...)
 	execute(t, db, `UPDATE ads SET published='2026-10-01', summary='S', display_title='G', technologies='["Go"]',
  requirements='["B"]', assessment='{}', closed_at='2026-10-07', first_classified_at='2026-10-09T12:00:00+00:00', republished=1`)
 	return store, db
@@ -22,7 +19,8 @@ func queueStore(t *testing.T, ids ...string) (*ads.Store, *database.Database) {
 func TestShouldStopAfterThreeDescriptionAttempts(t *testing.T) {
 	t.Parallel()
 	store, db := queueStore(t, "finn:2", "finn:10", "finn:3", "finn:4", "finn:5", "finn:6")
-	execute(t, db, `UPDATE ads SET deadline='2026-10-09', requires_master=1, is_programming_job=0, role_type='backend', apply_url='U', apply_status='active', apply_checked_at='2026-10-09T08:00:00+00:00', assessment_version='v2'`)
+	execute(t, db, `UPDATE ads SET deadline='2026-10-09', requires_master=1, is_programming_job=0, role_type='backend', apply_url='U',
+ apply_status='active', apply_checked_at='2026-10-09T08:00:00+00:00', assessment_version='v2'`)
 	execute(t, db, `UPDATE ads SET description_attempts=2 WHERE id='finn:2'`)
 	execute(t, db, `UPDATE ads SET label='junior' WHERE id='finn:10'`)
 	execute(t, db, `UPDATE ads SET description_attempts=3 WHERE id='finn:3'`)
@@ -31,12 +29,10 @@ func TestShouldStopAfterThreeDescriptionAttempts(t *testing.T) {
 	execute(t, db, `UPDATE ads SET label='senior' WHERE id='finn:6'`)
 
 	filtered, err := store.PendingDescriptions(t.Context(), []string{"senior"})
-	requireReadSuccess(t, err)
-	checkAds(t, store, filtered, "finn:10", "finn:2")
+	checkAds(t, store, filtered, err, "finn:10", "finn:2")
 
 	all, err := store.PendingDescriptions(t.Context(), nil)
-	requireReadSuccess(t, err)
-	checkAds(t, store, all, "finn:10", "finn:2", "finn:6")
+	checkAds(t, store, all, err, "finn:10", "finn:2", "finn:6")
 }
 
 func linkTargets(hideMasters bool, levels []string) config.Targets {
@@ -47,7 +43,8 @@ const linkDefaultsSQL = `UPDATE ads SET description='', is_programming_job=1, ro
 
 func missingLinks(t *testing.T) *ads.Store {
 	t.Helper()
-	store, db := queueStore(t, "finn:1", "finn:2", "finn:3", "finn:4", "finn:5", "finn:6", "finn:7", "finn:8", "finn:9", "finn:10", "finn:11", "finn:12", "finn:13", "finn:14", "nav:15")
+	store, db := queueStore(t, "finn:1", "finn:2", "finn:3", "finn:4", "finn:5", "finn:6", "finn:7", "finn:8", "finn:9", "finn:10", "finn:11",
+		"finn:12", "finn:13", "finn:14", "nav:15")
 	execute(t, db, linkDefaultsSQL)
 	execute(t, db, `UPDATE ads SET deadline='2026-10-09', apply_checked_at='2026-10-09T07:00:00+00:00'`)
 	execute(t, db, `UPDATE ads SET first_seen='2026-10-09T08:00:00+00:00' WHERE id='finn:1'`)
@@ -89,15 +86,15 @@ func TestShouldLimitMissingLinksToNewestMatches(t *testing.T) {
 			store := missingLinks(t)
 
 			items, err := store.PendingApplyURLs(t.Context(), "finn", tc.limit, tc.targets)
-			requireReadSuccess(t, err)
-			checkAds(t, store, items, tc.want...)
+			checkAds(t, store, items, err, tc.want...)
 		})
 	}
 }
 
 func dueLinks(t *testing.T) *ads.Store {
 	t.Helper()
-	store, db := queueStore(t, "finn:1", "finn:2", "finn:3", "finn:4", "finn:5", "finn:6", "finn:7", "finn:8", "finn:9", "finn:10", "finn:11", "finn:12", "finn:13", "finn:14", "finn:15", "finn:16", "finn:17")
+	store, db := queueStore(t, "finn:1", "finn:2", "finn:3", "finn:4", "finn:5", "finn:6", "finn:7", "finn:8", "finn:9", "finn:10", "finn:11",
+		"finn:12", "finn:13", "finn:14", "finn:15", "finn:16", "finn:17")
 	execute(t, db, linkDefaultsSQL)
 	execute(t, db, `UPDATE ads SET apply_url='U'`)
 	execute(t, db, `UPDATE ads SET first_seen='2026-10-09T08:00:00+00:00', deadline='bad' WHERE id='finn:1'`)
@@ -135,8 +132,7 @@ func TestShouldPreferUncheckedLinks(t *testing.T) {
 			store := dueLinks(t)
 
 			items, err := store.PendingApplyChecks(t.Context(), readCutoff(), readCutoff(), tc.limit, tc.targets)
-			requireReadSuccess(t, err)
-			checkAds(t, store, items, tc.want...)
+			checkAds(t, store, items, err, tc.want...)
 		})
 	}
 }
@@ -164,8 +160,7 @@ func TestShouldKeepLinkOrderWhenFirstSeenMatches(t *testing.T) {
 			} else {
 				items, err = store.PendingApplyURLs(t.Context(), "finn", 1, targets)
 			}
-			requireReadSuccess(t, err)
-			checkAds(t, store, items, tc.want)
+			checkAds(t, store, items, err, tc.want)
 		})
 	}
 }
@@ -173,7 +168,8 @@ func TestShouldKeepLinkOrderWhenFirstSeenMatches(t *testing.T) {
 func classificationQueue(t *testing.T) *ads.Store {
 	t.Helper()
 	store, db := queueStore(t, "finn:1", "finn:10", "finn:2", "finn:3", "finn:4", "finn:5", "finn:6", "finn:7", "finn:8", "finn:9", "finn:11")
-	execute(t, db, `UPDATE ads SET description='x', deadline='2026-10-09', requires_master=1, is_programming_job=0, role_type='backend', apply_url='U', apply_status='active', apply_checked_at='2026-10-09T08:00:00+00:00'`)
+	execute(t, db, `UPDATE ads SET description='x', deadline='2026-10-09', requires_master=1, is_programming_job=0, role_type='backend', apply_url='U',
+ apply_status='active', apply_checked_at='2026-10-09T08:00:00+00:00'`)
 	execute(t, db, `UPDATE ads SET label_attempts=1 WHERE id='finn:1'`)
 	execute(t, db, `UPDATE ads SET assessment_version='v2', label_attempts=2 WHERE id='finn:2'`)
 	execute(t, db, `UPDATE ads SET label='mid', assessment_version='v1', label_attempts=3 WHERE id='finn:3'`)
@@ -192,8 +188,7 @@ func TestShouldListUnlabelledAdsBelowLimit(t *testing.T) {
 	store := classificationQueue(t)
 
 	items, err := store.PendingClassifications(t.Context(), 2)
-	requireReadSuccess(t, err)
-	checkAds(t, store, items, "finn:1", "finn:10")
+	checkAds(t, store, items, err, "finn:1", "finn:10")
 }
 
 func TestShouldListExhaustedAdsWithStaleOrMissingClassification(t *testing.T) {
@@ -201,8 +196,7 @@ func TestShouldListExhaustedAdsWithStaleOrMissingClassification(t *testing.T) {
 	store := classificationQueue(t)
 
 	items, err := store.ExhaustedClassifications(t.Context(), 2, "v2")
-	requireReadSuccess(t, err)
-	checkAds(t, store, items, "finn:2", "finn:3", "finn:4")
+	checkAds(t, store, items, err, "finn:2", "finn:3", "finn:4")
 }
 
 func TestShouldListStaleClassifiedAds(t *testing.T) {
@@ -210,6 +204,5 @@ func TestShouldListStaleClassifiedAds(t *testing.T) {
 	store := classificationQueue(t)
 
 	items, err := store.OutdatedClassifications(t.Context(), "v2")
-	requireReadSuccess(t, err)
-	checkAds(t, store, items, "finn:3", "finn:4", "finn:8")
+	checkAds(t, store, items, err, "finn:3", "finn:4", "finn:8")
 }

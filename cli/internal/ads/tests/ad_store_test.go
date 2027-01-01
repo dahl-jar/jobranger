@@ -33,8 +33,7 @@ func fillStoredFields(t *testing.T, db *database.Database) {
 
 func TestShouldReadEveryStoredField(t *testing.T) {
 	t.Parallel()
-	store, db := newStore(t, readCutoff())
-	putAd(t, db, "finn:1", storedCutoff)
+	store, db := newStore(t, readCutoff(), "finn:1")
 	fillStoredFields(t, db)
 	execute(t, db, "UPDATE ads SET description='', closed_at=?, first_classified_at=?", storedDay, afterCutoff)
 	putAd(t, db, "finn:2", storedCutoff)
@@ -43,26 +42,13 @@ func TestShouldReadEveryStoredField(t *testing.T) {
 	got, err := store.ByID(t.Context(), []string{"finn:2", "finn:1"})
 	requireReadSuccess(t, err)
 	first := sampleAd("finn:1")
-	first.Published = new("2026-10-01")
-	first.Deadline = new(storedDay)
-	first.Description = new("")
-	first.Label = new("mid")
-	first.Summary = new("S")
-	first.RequiresMaster = true
-	first.IsProgrammingJob = new(false)
-	first.DisplayTitle = new("G")
-	first.RoleType = new("backend")
-	first.Technologies = []string{"Go"}
-	first.Requirements = []string{"B"}
-	first.Assessment = new("{}")
-	first.ApplyURL = new("U")
-	first.ApplyStatus = new("active")
-	first.ApplyCheckedAt = new(beforeCutoff)
-	first.Republished = true
-	first.FirstSeen = new(storedCutoff)
-	first.ClosedAt = new(storedDay)
-	first.FirstClassifiedAt = new(afterCutoff)
-	first.AssessmentVersion = new("v2")
+	first.Published, first.Deadline, first.Description = new("2026-10-01"), new(storedDay), new("")
+	first.Label, first.Summary, first.RequiresMaster = new("mid"), new("S"), true
+	first.IsProgrammingJob, first.DisplayTitle, first.RoleType = new(false), new("G"), new("backend")
+	first.Technologies, first.Requirements, first.Assessment = []string{"Go"}, []string{"B"}, new("{}")
+	first.ApplyURL, first.ApplyStatus, first.ApplyCheckedAt = new("U"), new("active"), new(beforeCutoff)
+	first.Republished, first.FirstSeen, first.ClosedAt = true, new(storedCutoff), new(storedDay)
+	first.FirstClassifiedAt, first.AssessmentVersion = new(afterCutoff), new("v2")
 	second := sampleAd("finn:2")
 	second.FirstSeen = new(storedCutoff)
 	second.IsProgrammingJob = new(true)
@@ -73,8 +59,7 @@ func TestShouldReadEveryStoredField(t *testing.T) {
 
 func TestShouldReturnEachKnownAdOnce(t *testing.T) {
 	t.Parallel()
-	store, db := newStore(t, readCutoff())
-	putAd(t, db, "finn:2", storedCutoff)
+	store, db := newStore(t, readCutoff(), "finn:2")
 	execute(t, db, "UPDATE ads SET active=0")
 	putAd(t, db, "finn:10", storedCutoff)
 
@@ -95,8 +80,7 @@ func TestShouldReturnEachKnownAdOnce(t *testing.T) {
 
 func TestShouldIncludeInactiveIDs(t *testing.T) {
 	t.Parallel()
-	store, db := newStore(t, readCutoff())
-	putAd(t, db, "finn:1", storedCutoff)
+	store, db := newStore(t, readCutoff(), "finn:1")
 	putAd(t, db, "finn:2", storedCutoff)
 	execute(t, db, "UPDATE ads SET active=0 WHERE id='finn:2'")
 
@@ -109,16 +93,12 @@ func TestShouldIncludeInactiveIDs(t *testing.T) {
 
 func TestShouldListOnlyActiveAds(t *testing.T) {
 	t.Parallel()
-	store, db := newStore(t, readCutoff())
-	for _, id := range []string{"finn:2", "finn:10", "finn:1"} {
-		putAd(t, db, id, storedCutoff)
-	}
+	store, db := newStore(t, readCutoff(), "finn:2", "finn:10", "finn:1")
 	fillStoredFields(t, db)
 	execute(t, db, "UPDATE ads SET active=0 WHERE id='finn:1'")
 
 	got, err := store.Active(t.Context())
-	requireReadSuccess(t, err)
-	checkAds(t, store, got, "finn:10", "finn:2")
+	checkAds(t, store, got, err, "finn:10", "finn:2")
 }
 
 func TestShouldIncludeAdsFirstSeenAtCutoff(t *testing.T) {
@@ -131,32 +111,24 @@ func TestShouldIncludeAdsFirstSeenAtCutoff(t *testing.T) {
 	execute(t, db, "UPDATE ads SET active=0 WHERE id='finn:2'")
 
 	got, err := store.NewSince(t.Context(), readCutoff())
-	requireReadSuccess(t, err)
-	checkAds(t, store, got, "finn:10", "finn:2")
+	checkAds(t, store, got, err, "finn:10", "finn:2")
 }
 
 func TestShouldIncludeAdsReportedAtCutoff(t *testing.T) {
 	t.Parallel()
-	store, db := newStore(t, readCutoff())
-	for _, id := range []string{"finn:1", "finn:2", "finn:10", "finn:3"} {
-		putAd(t, db, id, storedCutoff)
-	}
+	store, db := newStore(t, readCutoff(), "finn:1", "finn:2", "finn:10", "finn:3")
 	fillStoredFields(t, db)
 	execute(t, db, "UPDATE ads SET reported_at=? WHERE id='finn:1'", beforeCutoff)
 	execute(t, db, "UPDATE ads SET reported_at=?, active=0 WHERE id='finn:2'", storedCutoff)
 	execute(t, db, "UPDATE ads SET reported_at=? WHERE id='finn:10'", afterCutoff)
 
 	got, err := store.ReportedSince(t.Context(), readCutoff())
-	requireReadSuccess(t, err)
-	checkAds(t, store, got, "finn:10", "finn:2")
+	checkAds(t, store, got, err, "finn:10", "finn:2")
 }
 
 func TestShouldCompareClosingTextExactly(t *testing.T) {
 	t.Parallel()
-	store, db := newStore(t, readCutoff())
-	for _, id := range []string{"finn:1", "finn:2", "finn:3"} {
-		putAd(t, db, id, storedCutoff)
-	}
+	store, db := newStore(t, readCutoff(), "finn:1", "finn:2", "finn:3")
 	execute(t, db, "UPDATE ads SET closed_at=? WHERE id='finn:1'", storedDay)
 	execute(t, db, "UPDATE ads SET closed_at=? WHERE id='finn:2'", storedCutoff)
 
@@ -172,10 +144,7 @@ func TestShouldCompareClosingTextExactly(t *testing.T) {
 
 func TestShouldCountUnclassifiedAdsWithoutDescriptions(t *testing.T) {
 	t.Parallel()
-	store, db := newStore(t, readCutoff())
-	for _, id := range []string{"finn:1", "finn:2", "finn:3", "finn:4"} {
-		putAd(t, db, id, storedCutoff)
-	}
+	store, db := newStore(t, readCutoff(), "finn:1", "finn:2", "finn:3", "finn:4")
 	execute(t, db, "UPDATE ads SET assessment_version='v1' WHERE id IN ('finn:2','finn:4')")
 	execute(t, db, "UPDATE ads SET assessment_version='v2' WHERE id='finn:3'")
 	execute(t, db, "UPDATE ads SET active=0 WHERE id='finn:4'")
@@ -236,8 +205,7 @@ func TestShouldReadFlagsAsSQLiteIntegers(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			store, db := newStore(t, readCutoff())
-			putAd(t, db, writeID, storedCutoff)
+			store, db := newStore(t, readCutoff(), writeID)
 			execute(t, db, "UPDATE ads SET requires_master=?1, is_programming_job=?1, republished=?1", tc.value)
 			var want bool
 			requireReadSuccess(t, db.QueryRow(t.Context(), "SELECT CAST(? AS INTEGER) != 0", tc.value).Scan(&want))

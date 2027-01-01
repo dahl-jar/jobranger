@@ -166,3 +166,24 @@ func (store *Store) updateEach(ctx context.Context, operation, query string, adI
 	}
 	return nil
 }
+
+//go:embed queries/update_ad.sql
+var updateAdSQL string
+
+func (store *Store) Update(ctx context.Context, ad Ad) error {
+	_, err := store.db.Exec(ctx, updateAdSQL,
+		sql.Named("id", ad.ID),
+		sql.Named("title", ad.Title),
+		sql.Named("company", ad.Company),
+		sql.Named("location", ad.Location),
+		sql.Named("description", ad.Description),
+		sql.Named("deadline", ad.Deadline),
+		sql.Named("url", ad.URL),
+		sql.Named("apply_url", ad.ApplyURL),
+		sql.Named("dedup_key", DuplicateKey(ad.Company, ad.Title)),
+	)
+	if err != nil {
+		return fmt.Errorf("update ad %s: %w", ad.ID, err)
+	}
+	return nil
+}

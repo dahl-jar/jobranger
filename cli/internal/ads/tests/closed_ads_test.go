@@ -16,7 +16,7 @@ const (
 
 func (fixture *writeFixture) seed(t *testing.T, id, query string, values ...any) {
 	t.Helper()
-	setColumns(t, fixture.db, query, append(values, id)...)
+	execute(t, fixture.db, query, append(values, id)...)
 	fixture.want[id] = storedRow(t, fixture.db, id)
 }
 
@@ -105,9 +105,11 @@ func TestShouldReopenListedAdsAcrossSources(t *testing.T) {
 
 func TestShouldCloseMissingFinnAdsInWindow(t *testing.T) {
 	t.Parallel()
-	fixture := writeStore(t, writeID, blockedID, thirdFinn, otherSource, "finn:5")
+	const unlistedPublished = "UPDATE ads SET category_listed=0, published=? WHERE id=?"
+	fixture := writeStore(t, writeID, blockedID, thirdFinn, otherSource, "finn:5", "finn:6")
 	fixture.seed(t, writeID, unlistedRow)
-	fixture.seed(t, blockedID, "UPDATE ads SET category_listed=0, published=? WHERE id=?", hourLater)
+	fixture.seed(t, "finn:6", unlistedPublished, hourLater)
+	fixture.seed(t, blockedID, unlistedPublished, "2026-10-05T11:00:00.120001+00:00")
 	fixture.seed(t, "finn:5", filledRow, closingDay)
 	window := writeTime(1)
 	fixture.closure(blockedID, 0, seenAt, "removed")
@@ -184,4 +186,34 @@ func TestShouldUndoListingWhenRemovalFails(t *testing.T) {
 	err := fixture.SyncFinnActive(t.Context(), []string{writeID}, nil, nil)
 
 	fixture.checkRollback(t, err, "sync finn ads", 1)
+}
+
+func TestShouldKeepFirstClosureWhenLinkExpires(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		removed bool
+	}{
+		{"should close active ad", false},
+		{"should keep removal", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fixture := writeStore(t, writeID)
+			if tc.removed {
+				fixture.seed(t, writeID, removedRow, seenAt)
+			}
+			want := fixture.want[writeID]
+			if !tc.removed {
+				want["closed_at"], want["closed_reason"] = hourLater, "filled"
+			}
+			for i, at := range []string{hourLater, twoHoursLater} {
+				want["apply_status"], want["apply_checked_at"] = "expired", at
+
+				err := fixture.SetApplyStatus(t.Context(), writeID, "expired", writeTime(i+1))
+
+				fixture.check(t, 0, err)
+			}
+		})
+	}
 }
