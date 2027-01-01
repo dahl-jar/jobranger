@@ -9,7 +9,7 @@ var regions = words{
 	"viken": true, "vestfold og telemark": true, "troms og finnmark": true,
 }
 
-var qualifiers = wordSet("greater region area metropolitan kommune municipality")
+var qualifiers = wordSet("greater region area metropolitan kommune municipality i")
 
 func places(location string) words {
 	cities := make(words)

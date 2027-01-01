@@ -237,9 +237,9 @@ func slowRedirect(index int, _ *http.Request) (*http.Response, error) {
 	return answer(200, "ok"), nil
 }
 
-func TestShouldEscapeQuerySpaces(t *testing.T) {
+func TestShouldEscapeQueryBytes(t *testing.T) {
 	t.Parallel()
-	const target = "/jobb?tittel=Java utvikler"
+	const target = "/jobb?by=Tromsø&tittel=Java utvikler&x=%2f+a"
 	var history visits
 	client := history.recoverAfter(func() (*http.Response, error) { return redirect(302, target), nil })
 
@@ -250,7 +250,7 @@ func TestShouldEscapeQuerySpaces(t *testing.T) {
 		t.Fatalf("expected a request and a redirect, got %d requests", len(history.requests))
 	}
 	for i, request := range history.requests {
-		if request.URL.RawQuery != "tittel=Java%20utvikler" {
+		if request.URL.RawQuery != "by=Troms%C3%B8&tittel=Java%20utvikler&x=%2f+a" {
 			t.Errorf("hop %d sent query %q", i, request.URL.RawQuery)
 		}
 	}

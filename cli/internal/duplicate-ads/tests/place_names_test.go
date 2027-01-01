@@ -14,6 +14,7 @@ func TestShouldKeepCitiesApart(t *testing.T) {
 		{"Oslo, Oslo, Norway", "Bergen, Vestland, Norway"},
 		{"Bergen, Vestland", "Stord, Vestland"},
 		{"Greater Oslo Region", "Greater Bergen Region"},
+		{"Mo i Rana", "Bø i Telemark"},
 		{"Ålesund, Møre og Romsdal", "Molde, Møre og Romsdal"},
 		{"Møre, Møre og Romsdal", "Bergen"},
 	} {

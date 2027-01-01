@@ -247,14 +247,24 @@ func TestShouldDecodeGzip(t *testing.T) {
 	}
 }
 
-func TestShouldRetryBrokenGzip(t *testing.T) {
+func TestShouldLimitBrokenGzipRetries(t *testing.T) {
 	t.Parallel()
-	for _, damage := range []string{"cut", "corrupt"} {
-		t.Run("should retry "+damage+" gzip", func(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		cut        bool
+		limit      int64
+		wantSends  []time.Duration
+		tooLarge   bool
+	}{
+		{"should retry cut gzip", "abc", true, 0, []time.Duration{0, 10 * time.Second}, false},
+		{"should retry corrupt gzip", "abc", false, 0, []time.Duration{0, 10 * time.Second}, false},
+		{"should reject oversized cut gzip without retry", "abcd", true, 3, []time.Duration{0}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				member := compressed(t, "abc")
-				if damage == "cut" {
+				member := compressed(t, tc.body)
+				if tc.cut {
 					member = member[:len(member)-1]
 				} else {
 					member[len(member)-1] ^= 1
@@ -263,10 +273,11 @@ func TestShouldRetryBrokenGzip(t *testing.T) {
 				var sends []time.Duration
 				client := webrequests.NewClient(pipeReply(t, func(peer net.Conn) { sends = append(sends, time.Since(start)); gzipReply(member)(peer) }))
 
-				response, err := client.Get(t.Context(), webrequests.Request{URL: jobsURL, MaxAttempts: 2})
+				response, err := client.Get(t.Context(), webrequests.Request{URL: jobsURL, MaxAttempts: 2, MaxBody: tc.limit})
 
-				if err == nil || len(response.Body) != 0 || !slices.Equal(sends, []time.Duration{0, 10 * time.Second}) {
-					t.Errorf("expected failed retry at 10s, got %v, %q: %v", sends, response.Body, err)
+				if err == nil || len(response.Body) != 0 || !slices.Equal(sends, tc.wantSends) ||
+					errors.Is(err, webrequests.ErrBodyTooLarge) != tc.tooLarge {
+					t.Errorf("want sends %v, tooLarge %t, got %v, %q: %v", tc.wantSends, tc.tooLarge, sends, response.Body, err)
 				}
 			})
 		})

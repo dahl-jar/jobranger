@@ -185,7 +185,7 @@ func message(ctx context.Context, original, current *url.URL, headers http.Heade
 		return nil, err
 	}
 
-	outgoing.URL.RawQuery = strings.ReplaceAll(outgoing.URL.RawQuery, " ", "%20")
+	outgoing.URL.RawQuery = escapeQuery(outgoing.URL.RawQuery)
 
 	if SameOrigin(original, current) {
 		for name, values := range headers {
@@ -197,6 +197,19 @@ func message(ctx context.Context, original, current *url.URL, headers http.Heade
 
 	outgoing.Header.Set("User-Agent", userAgent)
 	return outgoing, nil
+}
+
+func escapeQuery(query string) string {
+	var escaped strings.Builder
+	for i := range len(query) {
+		value := query[i]
+		if value >= '!' && value <= '~' {
+			escaped.WriteByte(value)
+		} else {
+			fmt.Fprintf(&escaped, "%%%02X", value)
+		}
+	}
+	return escaped.String()
 }
 
 func destination(current *url.URL, response *http.Response) (*url.URL, error) {
@@ -243,12 +256,11 @@ func port(address *url.URL) string {
 
 func readBody(body io.Reader, limit int64) ([]byte, error) {
 	content, err := io.ReadAll(io.LimitReader(body, limit+1))
-	if err != nil {
-		return nil, err
-	}
-
 	if int64(len(content)) > limit {
 		return nil, ErrBodyTooLarge
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	return content, nil
