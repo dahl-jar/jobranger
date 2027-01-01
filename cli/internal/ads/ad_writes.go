@@ -13,6 +13,10 @@ import (
 
 const (
 	ExpiredStatus      = "expired"
+	ActiveStatus       = "active"
+	UnknownStatus      = "unknown"
+	BlockedStatus      = "blocked"
+	SkippedStatus      = "skipped"
 	bumpDescriptionSQL = "UPDATE ads SET description_attempts = description_attempts + 1 WHERE id = $id"
 	setDescriptionSQL  = "UPDATE ads SET description = $text, apply_url = COALESCE($apply_url, apply_url) WHERE id = $id"
 	setApplyStatusSQL  = "UPDATE ads SET apply_status = $status, apply_checked_at = $at WHERE id = $id"
