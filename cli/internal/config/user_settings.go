@@ -277,7 +277,7 @@ func (parent section) model() Model {
 		return result
 	}
 	if value := model.text(ollamaURLKey); value != nil {
-		result.OllamaURL, _ = ollamaRoot(*value)
+		result.OllamaURL, _ = OllamaRoot(*value)
 	}
 	result.Provider = model.choice(providerKey, "anthropic", "openai", "openrouter", "ollama")
 	result.Model = model.text(modelKey)
