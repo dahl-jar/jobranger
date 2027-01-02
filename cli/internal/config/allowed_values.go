@@ -116,7 +116,7 @@ func escapePercent(value string) string {
 	})
 }
 
-var loginEscape = regexp.MustCompile(`[ ^{|]|[^[:ascii:]]`)
+var loginEscape = regexp.MustCompile("[ ^{}|\"<>\\[\\]`]|[^[:ascii:]]")
 
 func escapedURL(value string) string {
 	scheme, rest, ok := strings.Cut(value, "://")

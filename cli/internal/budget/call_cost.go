@@ -3,7 +3,7 @@ package budget
 import (
 	"math/big"
 
-	"github.com/dahl-jar/jobranger/cli/internal/config"
+	aiprices "github.com/dahl-jar/jobranger/cli/internal/ai-prices"
 )
 
 type Prices struct {
@@ -30,7 +30,7 @@ func Cost(prices Prices, tokens Tokens, batch bool) *big.Rat {
 	charge(prices.CacheRead, tokens.CacheRead)
 	charge(prices.CacheWrite5m, tokens.CacheWrite5m)
 	charge(prices.CacheWrite1h, tokens.CacheWrite1h)
-	divisor := int64(config.TokensPerMillion)
+	divisor := int64(aiprices.TokensPerMillion)
 	if batch {
 		divisor *= batchDivisor
 	}

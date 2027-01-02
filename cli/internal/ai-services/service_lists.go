@@ -34,6 +34,8 @@ const (
 type listSource struct {
 	service, label, target, key string
 	request                     airequests.Request
+	entries                     int
+	seen                        map[string]bool
 }
 
 func List(ctx context.Context, setup Setup) ([]Listed, error) {
@@ -44,7 +46,7 @@ func List(ctx context.Context, setup Setup) ([]Listed, error) {
 	setup.Retries = 0
 	client := setup.requests()
 	var choices []Listed
-	seen := make(map[string]bool)
+	source.seen = make(map[string]bool)
 	for range pageLimit {
 		body, err := source.fetch(ctx, client)
 		if err != nil {
@@ -58,10 +60,6 @@ func List(ctx context.Context, setup Setup) ([]Listed, error) {
 		if next == nil {
 			break
 		}
-		if seen[*next] {
-			return nil, source.unreadable()
-		}
-		seen[*next] = true
 		source.request.URL = anthropicListURL + afterQuery + pathSegment(*next)
 	}
 	slices.SortStableFunc(choices, byPrice)
@@ -143,7 +141,7 @@ func (source listSource) unreadable() error {
 	}
 }
 
-func (source listSource) page(body []byte, choices []Listed) ([]Listed, *string, error) {
+func (source *listSource) page(body []byte, choices []Listed) ([]Listed, *string, error) {
 	if source.service == Ollama {
 		return source.ollamaPage(body, choices)
 	}
@@ -152,9 +150,10 @@ func (source listSource) page(body []byte, choices []Listed) ([]Listed, *string,
 		return nil, nil, source.unreadable()
 	}
 	items, ok := jsonvalues.ReadItems(fields["data"])
-	if !ok {
+	if !ok || len(items) > listLimit-source.entries {
 		return nil, nil, source.unreadable()
 	}
+	source.entries += len(items)
 	choices, err := source.appendChoices(choices, items)
 	if err != nil {
 		return nil, nil, err
@@ -162,7 +161,7 @@ func (source listSource) page(body []byte, choices []Listed) ([]Listed, *string,
 	if source.service != Anthropic {
 		return choices, nil, nil
 	}
-	next, ok := nextPage(fields)
+	next, ok := source.nextPage(fields)
 	if !ok {
 		return nil, nil, source.unreadable()
 	}
@@ -180,9 +179,6 @@ func (source listSource) appendChoices(choices []Listed, items []jsontext.Value)
 			return nil, err
 		}
 		if include {
-			if len(choices) >= listLimit {
-				return nil, source.unreadable()
-			}
 			choices = append(choices, choice)
 		}
 	}
@@ -200,13 +196,16 @@ func (source listSource) ollamaPage(body []byte, choices []Listed) ([]Listed, *s
 	return choices, nil, nil
 }
 
-func nextPage(fields jsonvalues.Fields) (id *string, ok bool) {
-	more := fields["has_more"].Kind()
-	if more != 0 && more != 'n' && more != 'f' && more != 't' {
+func (source *listSource) nextPage(fields jsonvalues.Fields) (id *string, ok bool) {
+	last, valid := optionalText(fields, "last_id")
+	if !valid || last != nil && source.seen[*last] {
 		return nil, false
 	}
-	last, valid := optionalText(fields, "last_id")
-	if !valid {
+	if last != nil {
+		source.seen[*last] = true
+	}
+	more := fields["has_more"].Kind()
+	if more != 0 && more != 'n' && more != 'f' && more != 't' {
 		return nil, false
 	}
 	if more != 't' {
@@ -300,8 +299,8 @@ func tokenPrice(raw jsontext.Value) *big.Rat {
 	if !ok || amount.Sign() < 0 || amount.Cmp(big.NewRat(1, 1)) > 0 {
 		return nil
 	}
-	amount.Mul(amount, big.NewRat(config.TokensPerMillion, 1))
-	return new(big.Rat).SetFrac(config.MicroUSD(amount), big.NewInt(config.MicrosPerUSD))
+	amount.Mul(amount, big.NewRat(aiprices.TokensPerMillion, 1))
+	return new(big.Rat).SetFrac(aiprices.MicroUSD(amount), big.NewInt(aiprices.MicrosPerUSD))
 }
 
 func byPrice(left, right Listed) int {

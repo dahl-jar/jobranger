@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"regexp"
 
 	airequests "github.com/dahl-jar/jobranger/cli/internal/ai-requests"
 	"github.com/dahl-jar/jobranger/cli/internal/config"
@@ -14,16 +13,16 @@ import (
 
 type ollamaAddress struct{ root, shown, basic string }
 
-const ollamaTagsPath = "/api/tags"
-
-var ollamaUserinfo = regexp.MustCompile("(?s)^([A-Za-z][A-Za-z0-9+.-]*:/+)?.*@")
+const (
+	ollamaTagsPath   = "/api/tags"
+	invalidOllamaURL = "ollama_url is not an http or https URL with a host, or has an unescaped @ outside the login"
+)
 
 func parseOllamaAddress(raw string) (ollamaAddress, error) {
 	root, ok := config.OllamaRoot(raw)
 	parsed, err := url.Parse(root)
 	if !ok || err != nil {
-		shown := ollamaUserinfo.ReplaceAllString(raw, "${1}")
-		return ollamaAddress{}, &airequests.Error{Kind: airequests.Connection, Message: "ollama_url '" + shown + "' is not an http or https URL with a host"}
+		return ollamaAddress{}, &airequests.Error{Kind: airequests.Connection, Message: invalidOllamaURL}
 	}
 	var basic string
 	if parsed.User.String() != "" {

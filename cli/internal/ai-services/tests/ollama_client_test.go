@@ -117,6 +117,50 @@ func TestShouldShareOllamaContextLookup(t *testing.T) {
 	}
 }
 
+func TestShouldHonorDeadlineWhileWaitingForOllamaLimit(t *testing.T) {
+	t.Parallel()
+	const waiterTimeout = 100 * time.Millisecond
+	const lookupTimeout = 2 * time.Second
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	client := serviceClient(t, serviceSetup(aiservices.Ollama, "a", func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/api/show" {
+			close(entered)
+			select {
+			case <-release:
+				return serviceResponse(http.StatusOK, smallModel), nil
+			case <-request.Context().Done():
+				return nil, request.Context().Err()
+			}
+		}
+		return serviceResponse(http.StatusOK, ollamaAnswer), nil
+	}))
+	lookup, stop := context.WithTimeout(t.Context(), lookupTimeout)
+	defer stop()
+	first := make(chan error, 1)
+	go func() {
+		_, err := client.Classify(lookup, ollamaPrompt())
+		first <- err
+	}()
+	select {
+	case <-entered:
+	case err := <-first:
+		t.Fatalf("first call skipped show: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), waiterTimeout)
+	defer cancel()
+
+	_, err := client.Classify(ctx, ollamaPrompt())
+
+	close(release)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("waiting call returned %v, want deadline exceeded", err)
+	}
+	if err := <-first; err != nil {
+		t.Errorf("first lookup ended before the waiter released it: %v", err)
+	}
+}
+
 func TestShouldSendNativeOllamaChat(t *testing.T) {
 	t.Parallel()
 	var golden struct {

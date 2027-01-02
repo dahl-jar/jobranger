@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	aiprices "github.com/dahl-jar/jobranger/cli/internal/ai-prices"
 	"github.com/dahl-jar/jobranger/cli/internal/config"
 )
 
@@ -27,14 +28,14 @@ func amountText(usd *big.Rat) string {
 }
 
 func fits(limit *big.Rat, prices Prices, spent, reserved, call *big.Rat) bool {
-	total := config.MicroUSD(spent)
-	total.Add(total, config.MicroUSD(reserved))
-	total.Add(total, config.MicroUSD(call))
+	total := aiprices.MicroUSD(spent)
+	total.Add(total, aiprices.MicroUSD(reserved))
+	total.Add(total, aiprices.MicroUSD(call))
 	if reserved.Sign() == 0 {
 		write := Cost(prices, Tokens{CacheWrite1h: prefixTokens}, singleCall)
-		total.Add(total, config.MicroUSD(write))
+		total.Add(total, aiprices.MicroUSD(write))
 	}
-	return total.Cmp(config.MicroUSD(limit)) < 0
+	return total.Cmp(aiprices.MicroUSD(limit)) < 0
 }
 
 func free(prices Prices) bool {

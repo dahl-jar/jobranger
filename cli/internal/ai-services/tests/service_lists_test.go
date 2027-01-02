@@ -135,6 +135,7 @@ func TestShouldStopAtLastAnthropicPage(t *testing.T) {
 		next       bool
 	}{
 		{"stop paging for false flag", `{"data":[],"has_more":false,"last_id":"a"}`, false},
+		{"stop paging without a final id", `{"data":[],"has_more":false}`, false},
 		{"stop paging for missing id", `{"data":[],"has_more":true}`, false},
 		{"stop paging for null id", `{"data":[],"has_more":true,"last_id":null}`, false},
 		{"stop paging for missing flag", `{"data":[],"last_id":"a"}`, false},
@@ -175,16 +176,34 @@ func TestShouldLimitAnthropicPages(t *testing.T) {
 func TestShouldRejectRepeatedAnthropicCursor(t *testing.T) {
 	t.Parallel()
 	const page = `{"data":[{"id":"x","display_name":"X"}],"has_more":true,"last_id":"x"}`
-	setup := listSetup(t, "anthropic", listPage{anthropicList, http.StatusOK, page}, listPage{anthropicList + "?after_id=x", http.StatusOK, page})
+	for _, tc := range []struct{ name, body string }{
+		{"should reject a repeated cursor before the last page", page},
+		{"should reject a repeated cursor on the last page", `{"data":[{"id":"x","display_name":"X"}],"has_more":false,"last_id":"x"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			setup := listSetup(t, "anthropic", listPage{anthropicList, http.StatusOK, page}, listPage{anthropicList + "?after_id=x", http.StatusOK, tc.body})
 
-	got, err := aiservices.List(t.Context(), setup)
+			got, err := aiservices.List(t.Context(), setup)
 
-	checkListFailure(t, got, err, airequests.Error{Kind: airequests.Server, Message: "Anthropic sent a reply jobranger could not read"})
+			checkListFailure(t, got, err, airequests.Error{Kind: airequests.Server, Message: "Anthropic sent a reply jobranger could not read"})
+		})
+	}
 }
 
 func TestShouldLimitListedModels(t *testing.T) {
 	t.Parallel()
 	const maxModels = 10_000
+	t.Run("should reject 10001 filtered openai models", func(t *testing.T) {
+		t.Parallel()
+		const excluded = `{"id":"audio-only"}`
+		body := `{"data":[` + strings.Repeat(excluded+",", maxModels) + excluded + `]}`
+		setup := listSetup(t, "openai", listPage{"https://api.openai.com/v1/models", http.StatusOK, body})
+
+		got, err := aiservices.List(t.Context(), setup)
+
+		checkListFailure(t, got, err, airequests.Error{Kind: airequests.Server, Message: "OpenAI sent a reply jobranger could not read"})
+	})
 	for _, tc := range []struct {
 		service, url, collection, field, unreadable string
 	}{
@@ -321,7 +340,7 @@ func TestShouldRejectInvalidListSettings(t *testing.T) {
 		kind                        airequests.Kind
 	}{
 		{"other", "unknown provider", "", "provider has no model list", 0},
-		{"ollama", "invalid host", "", "ollama_url 'http://[::1' is not an http or https URL with a host", airequests.Connection},
+		{"ollama", "invalid host", "", "ollama_url is not an http or https URL with a host, or has an unescaped @ outside the login", airequests.Connection},
 		{"anthropic", "blank key", "   ", "no API key saved for Anthropic", airequests.Auth},
 		{"openai", "missing key", "", "no API key saved for OpenAI", airequests.Auth},
 		{"openai", "invalid key", "abcdefghijké", "OpenAI API key must be printable ASCII", airequests.Auth},

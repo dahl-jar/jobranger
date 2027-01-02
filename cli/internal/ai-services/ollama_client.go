@@ -7,7 +7,6 @@ import (
 	"encoding/json/jsontext"
 	"slices"
 	"strings"
-	"sync"
 	"unicode/utf16"
 
 	airequests "github.com/dahl-jar/jobranger/cli/internal/ai-requests"
@@ -22,7 +21,7 @@ type ollamaClient struct {
 	address   ollamaAddress
 	id        string
 	sender    *airequests.Client
-	limitLock sync.Mutex
+	limitLock chan struct{}
 	limit     int64
 }
 
@@ -31,7 +30,8 @@ func newOllama(id, address string, requests func() *airequests.Client) (Client, 
 	if err != nil {
 		return nil, &SetupError{Message: err.Error()}
 	}
-	return &ollamaClient{address: parsed, id: id, sender: requests()}, nil
+	const concurrentLookups = 1
+	return &ollamaClient{address: parsed, id: id, sender: requests(), limitLock: make(chan struct{}, concurrentLookups)}, nil
 }
 
 func (client *ollamaClient) send(ctx context.Context, path string, body []byte) (airequests.Reply, error) {
@@ -64,8 +64,12 @@ func (client *ollamaClient) Classify(ctx context.Context, prompt Prompt) (Reply,
 
 func (client *ollamaClient) contextSize(ctx context.Context, prompt Prompt) (int64, error) {
 	size := (ollamaUnits(prompt.System)+ollamaUnits(prompt.User))/ollamaUnitsPerToken + maxOutputTokens
-	client.limitLock.Lock()
-	defer client.limitLock.Unlock()
+	select {
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	case client.limitLock <- struct{}{}:
+		defer func() { <-client.limitLock }()
+	}
 	if client.limit > 0 {
 		return min(size, client.limit), nil
 	}

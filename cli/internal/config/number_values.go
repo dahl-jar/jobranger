@@ -8,12 +8,10 @@ import (
 )
 
 const (
-	MicrosPerUSD     = 1_000_000
-	TokensPerMillion = 1_000_000
-	maxScale         = 28
-	coefficientBits  = 96
-	maxDigits        = 29
-	asciiSpace       = " \t\r\n\v\f"
+	maxScale        = 28
+	coefficientBits = 96
+	maxDigits       = 29
+	asciiSpace      = " \t\r\n\v\f"
 )
 
 var decimal = regexp.MustCompile(`^([+-]?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$`)
@@ -36,16 +34,6 @@ func (parent section) requiredAmount(key string) *big.Rat {
 		return nil
 	}
 	return parent.amount(key)
-}
-
-func MicroUSD(usd *big.Rat) *big.Int {
-	scaled := new(big.Int).Mul(usd.Num(), big.NewInt(MicrosPerUSD))
-	whole, remainder := new(big.Int).DivMod(scaled, usd.Denom(), new(big.Int))
-	comparison := remainder.Lsh(remainder, 1).Cmp(usd.Denom())
-	if comparison > 0 || comparison == 0 && whole.Bit(0) == 1 {
-		whole.Add(whole, big.NewInt(1))
-	}
-	return whole
 }
 
 func ParseAmount(text string) (*big.Rat, bool) {

@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	aiservices "github.com/dahl-jar/jobranger/cli/internal/ai-services"
@@ -15,6 +16,13 @@ func TestShouldUseOllamaCredentials(t *testing.T) {
 		{"u:a b", "u:a b"},
 		{"u:a^b", "u:a^b"},
 		{"u:a{b", "u:a{b"},
+		{"u:a}b", "u:a}b"},
+		{"u:a\"b", "u:a\"b"},
+		{"u:a<b", "u:a<b"},
+		{"u:a>b", "u:a>b"},
+		{"u:a[b", "u:a[b"},
+		{"u:a]b", "u:a]b"},
+		{"u:a`b", "u:a`b"},
 		{"u:a|b", "u:a|b"},
 		{"u:aæb", "u:aæb"},
 		{"user:pass", "user:pass"},
@@ -62,23 +70,26 @@ func TestShouldUseOllamaCredentials(t *testing.T) {
 
 func TestShouldHideInvalidOllamaCredentials(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ condition, raw, shown string }{
-		{"slash before at sign", "http://sEcReT/@127.0.0.1:11434", localOrigin},
-		{"second at sign after slash", "http://user:p@sEcReT/x@127.0.0.1:11434", localOrigin},
-		{"path after port", "http://user:12/sEcReT@127.0.0.1:11434", localOrigin},
-		{"fragment after port", "http://user:12#sEcReT@127.0.0.1:11434", localOrigin},
-		{"query after port", "http://user:12?sEcReT@127.0.0.1:11434", localOrigin},
-		{"at sign after empty port", "http://user:/sEcReT@127.0.0.1:11434", localOrigin},
-		{"path without port", "http://tok/sEcReT@127.0.0.1:11434", localOrigin},
-		{"slash after colon value", "http://user:sEcReT/@box", "http://box"},
-		{"at sign in path", "https://box/@team", "https://team"},
-		{"at sign in query", "http://user:pass@box/?email=a@b", "http://b"},
-		{"embedded newline", "http://user:pa\nss@box", "http://box"},
-		{"incomplete IPv6 host", "http://user:pass@[::1", "http://[::1"},
-		{"unsupported scheme", "ftp://user:p@ss@box", "ftp://box"},
-		{"single slash scheme", "http:/user:pass@box", "http:/box"},
-		{"missing scheme", "user:pass@box", "box"},
-		{"bare host and port", "localhost:11434", "localhost:11434"},
+	const want = "ollama_url is not an http or https URL with a host, or has an unescaped @ outside the login"
+	for _, tc := range []struct{ condition, raw, forbidden string }{
+		{"slash before at sign", "http://sEcReT/@127.0.0.1:11434", "sEcReT"},
+		{"second at sign after slash", "http://user:p@sEcReT/x@127.0.0.1:11434", "user sEcReT"},
+		{"path after port", "http://user:12/sEcReT@127.0.0.1:11434", "user 12 sEcReT"},
+		{"fragment after port", "http://user:12#sEcReT@127.0.0.1:11434", "user 12 sEcReT"},
+		{"query after port", "http://user:12?sEcReT@127.0.0.1:11434", "user 12 sEcReT"},
+		{"at sign after empty port", "http://user:/sEcReT@127.0.0.1:11434", "user sEcReT"},
+		{"path without port", "http://tok/sEcReT@127.0.0.1:11434", "tok sEcReT"},
+		{"slash after colon value", "http://user:sEcReT/@box", "user sEcReT"},
+		{"at sign in path", "https://box/@team", "box team"},
+		{"at sign in query", "http://user:pass@box/?email=a@b", "user pass email"},
+		{"embedded newline", "http://user:pa\nss@box", "user pa ss"},
+		{"incomplete IPv6 host", "http://user:pass@[::1", "user pass"},
+		{"unsupported scheme", "ftp://user:p@ss@box", "user p@ss"},
+		{"single slash scheme", "http:/user:pass@box", "user pass"},
+		{"missing scheme", "user:pass@box", "user pass"},
+		{"bare host and port", "localhost:11434", "localhost 11434"},
+		{"slash in schemeless login", "admin:/sEcReT@127.0.0.1:11434", "admin sEcReT"},
+		{"encoded at sign", "http://user:sEcReT%40127.0.0.1:43215", "user sEcReT"},
 	} {
 		t.Run("should hide credentials for "+tc.condition, func(t *testing.T) {
 			t.Parallel()
@@ -87,7 +98,12 @@ func TestShouldHideInvalidOllamaCredentials(t *testing.T) {
 
 			client, err := aiservices.New(setup)
 
-			checkRefusedSetup(t, client, err, "ollama_url '"+tc.shown+"' is not an http or https URL with a host")
+			checkRefusedSetup(t, client, err, want)
+			for part := range strings.FieldsSeq(tc.forbidden) {
+				if err != nil && strings.Contains(err.Error(), part) {
+					t.Error("refusal exposed part of the address")
+				}
+			}
 		})
 	}
 }

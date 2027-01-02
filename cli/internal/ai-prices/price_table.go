@@ -22,6 +22,8 @@ type Spec struct {
 }
 
 const (
+	MicrosPerUSD       = 1_000_000
+	TokensPerMillion   = 1_000_000
 	readDivisor        = 10
 	write5mNumerator   = 5
 	write5mDenominator = 4
@@ -35,6 +37,16 @@ var (
 	table      = readPrices()
 	dateSuffix = regexp.MustCompile(`-(?:[0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})$`)
 )
+
+func MicroUSD(usd *big.Rat) *big.Int {
+	scaled := new(big.Int).Mul(usd.Num(), big.NewInt(MicrosPerUSD))
+	whole, remainder := new(big.Int).DivMod(scaled, usd.Denom(), new(big.Int))
+	comparison := remainder.Lsh(remainder, 1).Cmp(usd.Denom())
+	if comparison > 0 || comparison == 0 && whole.Bit(0) == 1 {
+		whole.Add(whole, big.NewInt(1))
+	}
+	return whole
+}
 
 func readPrices() map[string]Spec {
 	document, ok := jsonvalues.ReadDocument([]byte(priceText))
