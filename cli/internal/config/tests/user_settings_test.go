@@ -193,6 +193,18 @@ func TestShouldNormalizeOllamaRoot(t *testing.T) {
 		{"should escape nonhex digits", "https://host/%zz", "https://host/%25zz"},
 		{"should keep complete escapes", "https://host/%2F%2", "https://host/%2F%252"},
 		{"should escape fragment", "http://host/#%", "http://host#%25"},
+		{"should escape space in login", "http://u:a b@host", "http://u:a%20b@host"},
+		{"should escape caret in login", "http://u:a^b@host", "http://u:a%5Eb@host"},
+		{"should escape brace in login", "http://u:a{b@host", "http://u:a%7Bb@host"},
+		{"should escape closing brace in login", "http://u:a}b@host", "http://u:a%7Db@host"},
+		{"should escape double quote in login", "http://u:a\"b@host", "http://u:a%22b@host"},
+		{"should escape less-than sign in login", "http://u:a<b@host", "http://u:a%3Cb@host"},
+		{"should escape greater-than sign in login", "http://u:a>b@host", "http://u:a%3Eb@host"},
+		{"should escape opening bracket in login", "http://u:a[b@host", "http://u:a%5Bb@host"},
+		{"should escape closing bracket in login", "http://u:a]b@host", "http://u:a%5Db@host"},
+		{"should escape backtick in login", "http://u:a`b@host", "http://u:a%60b@host"},
+		{"should escape pipe in login", "http://u:a|b@host", "http://u:a%7Cb@host"},
+		{"should escape non-ASCII letter in login", "http://u:aæb@host", "http://u:a%C3%A6b@host"},
 		{"should escape username", "http://u%:p@host", "http://u%25:p@host"},
 		{"should keep one trailing dot", "http://a.b.", "http://a.b."},
 		{"should preserve IPv6 brackets", "http://[::1]:11434", "http://[::1]:11434"},
@@ -213,6 +225,11 @@ func TestShouldNormalizeOllamaRoot(t *testing.T) {
 func TestShouldRejectInvalidOllamaHost(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, url string }{
+		{"should reject at sign in path after port", "http://user:12/sEcReT@127.0.0.1:11434"},
+		{"should reject at sign in fragment after port", "http://user:12#sEcReT@127.0.0.1:11434"},
+		{"should reject at sign in query after port", "http://user:12?sEcReT@127.0.0.1:11434"},
+		{"should reject at sign in path after empty port", "http://user:/sEcReT@127.0.0.1:11434"},
+		{"should reject at sign in path after host", "http://tok/sEcReT@127.0.0.1:11434"},
 		{"should reject oversized port", "http://localhost:99999"},
 		{"should reject leading dot", "http://.a"},
 		{"should reject empty inner label", "http://user@a..b"},
@@ -230,6 +247,9 @@ func TestShouldRejectInvalidOllamaHost(t *testing.T) {
 			_, err := config.Parse(text, fileName, home)
 
 			wantProblems(t, err, config.Problem{Location: "model.ollama_url", Kind: config.NotOllamaURL})
+			if strings.Contains(err.Error(), "sEcReT") {
+				t.Error("settings error exposed Ollama login")
+			}
 		})
 	}
 }

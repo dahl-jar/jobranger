@@ -11,7 +11,7 @@ import (
 
 const (
 	emailPath      = "notify.email"
-	maxAmountUSD   = 1000000
+	MaxAmountUSD   = 1000000
 	minutesPerHour = 60
 	minutesPerDay  = 1440
 	minGapMinutes  = 120
@@ -26,14 +26,14 @@ func validate(settings Config) []Problem {
 		problems = appendAmount(problems, "model.price.input_per_mtok", price.InputPerMtok)
 		problems = appendAmount(problems, "model.price.output_per_mtok", price.OutputPerMtok)
 	}
-	if _, ok := ollamaRoot(model.OllamaURL); !ok {
+	if _, ok := OllamaRoot(model.OllamaURL); !ok {
 		problems = append(problems, Problem{Location: "model.ollama_url", Kind: NotOllamaURL})
 	}
 	return append(problems, emailProblems(settings.Notify.Email)...)
 }
 
 func appendAmount(problems []Problem, path string, value *big.Rat) []Problem {
-	if value != nil && (value.Sign() < 0 || value.Cmp(big.NewRat(maxAmountUSD, 1)) > 0) {
+	if value != nil && (value.Sign() < 0 || value.Cmp(big.NewRat(MaxAmountUSD, 1)) > 0) {
 		return append(problems, Problem{Location: path, Kind: AmountOutOfRange})
 	}
 	return problems
@@ -116,16 +116,19 @@ func escapePercent(value string) string {
 	})
 }
 
+var loginEscape = regexp.MustCompile("[ ^{}|\"<>\\[\\]`]|[^[:ascii:]]")
+
 func escapedURL(value string) string {
 	scheme, rest, ok := strings.Cut(value, "://")
-	if !ok || !strings.Contains(rest, "%") {
+	if !ok {
 		return value
 	}
 	authority, fragment, hasFragment := strings.Cut(rest, "#")
 	authority, query, hasQuery := strings.Cut(authority, "?")
 	authority, path, hasPath := strings.Cut(authority, "/")
 	if separator := strings.LastIndexByte(authority, '@'); separator >= 0 {
-		authority = escapePercent(authority[:separator]) + authority[separator:]
+		login := escapePercent(authority[:separator])
+		authority = loginEscape.ReplaceAllStringFunc(login, url.PathEscape) + authority[separator:]
 	}
 	result := scheme + "://" + authority
 	if hasPath {
@@ -140,8 +143,13 @@ func escapedURL(value string) string {
 	return result
 }
 
-func ollamaRoot(value string) (string, bool) {
-	parsed, err := url.Parse(escapedURL(strings.Trim(value, asciiSpace)))
+func OllamaRoot(value string) (string, bool) {
+	trimmed := strings.Trim(value, asciiSpace)
+	_, rest, _ := strings.Cut(trimmed, "://")
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 && strings.Contains(rest[end:], "@") {
+		return value, false
+	}
+	parsed, err := url.Parse(escapedURL(trimmed))
 	if err != nil || parsed.Scheme != "http" && parsed.Scheme != "https" || parsed.Hostname() == "" {
 		return value, false
 	}

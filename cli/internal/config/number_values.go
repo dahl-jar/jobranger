@@ -21,7 +21,7 @@ func (parent section) amount(key string) *big.Rat {
 	if text == nil {
 		return nil
 	}
-	value, ok := parseAmount(*text)
+	value, ok := ParseAmount(*text)
 	if !ok {
 		parent.fail(key, NotNumber)
 	}
@@ -36,7 +36,7 @@ func (parent section) requiredAmount(key string) *big.Rat {
 	return parent.amount(key)
 }
 
-func parseAmount(text string) (*big.Rat, bool) {
+func ParseAmount(text string) (*big.Rat, bool) {
 	parts := decimal.FindStringSubmatch(strings.Trim(text, asciiSpace))
 	if parts == nil || parts[2] == "" && parts[3] == "" {
 		return nil, false
